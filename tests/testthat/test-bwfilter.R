@@ -146,7 +146,9 @@ test_that("unsorted x is handled and zero weights are allowed", {
   expect_identical(fit0$lambda[1], Inf)
   expect_true(all(is.finite(fit0$lambda[-1]) & fit0$lambda[-1] > 0))
   expect_false(anyNA(fit0$theta))
-  lam0 <- trendfilter(y, weights = w0)$lambda
+  # only the lambda sequence matters here, so skip most ADMM iterations
+  short <- trendfilter_control_list(admm_control = admm_control_list(max_iter = 10L))
+  lam0 <- trendfilter(y, weights = w0, nlambda = 2L, control = short)$lambda
   expect_true(all(is.finite(lam0) & lam0 > 0))
 })
 
@@ -168,7 +170,9 @@ test_that("bwfilter argument checks", {
 test_that("Kalman filter handles zero weights in the diffuse initialization", {
   w0 <- rep(1, n)
   w0[1:2] <- 0
-  fit <- trendfilter(y, weights = w0, k = 2, lambda = c(1, .1))
+  # the NaNs appeared in the first linear solve, so a few iterations suffice
+  short <- trendfilter_control_list(admm_control = admm_control_list(max_iter = 10L))
+  fit <- trendfilter(y, weights = w0, k = 2, lambda = c(1, .1), control = short)
   expect_false(anyNA(fit$theta))
 })
 
