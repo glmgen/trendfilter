@@ -241,17 +241,21 @@ bw_dof <- function(spec, lambda, k) {
 #' Default largest finite lambda for `bwfilter()`
 #'
 #' The default sequence in [bwfilter()] starts at `lambda = Inf` (the
-#' polynomial fit, computed directly). The next value is the smaller of
-#' * \eqn{8 n^{2k+1} / ((k+2)\pi/2)^{2(k+1)}}, which gives a fit with
-#'   about `k + 1.1` effective degrees of freedom (from the smallest nonzero
-#'   eigenvalue of \eqn{D^\top D}, roughly \eqn{((k+2)\pi / (2n))^{2(k+1)}}),
+#' polynomial fit with `k + 1` effective degrees of freedom, computed
+#' directly). The next value is the smaller of
+#' * \eqn{c_k n^{2k+1} / ((k+2)\pi/2)^{2(k+1)}} with
+#'   \eqn{c_k = 0.15 + 0.4 / (k+1)^2}, which gives a fit with about `k + 2`
+#'   effective degrees of freedom. The scaling comes from the smallest nonzero
+#'   eigenvalue of \eqn{D^\top D}, roughly \eqn{((k+2)\pi / (2n))^{2(k+1)}},
+#'   and \eqn{c_k} was calibrated numerically (for evenly spaced `x` and
+#'   equal weights it gives between `k + 1.95` and `k + 2.02`),
 #' * \eqn{\kappa / (2 n 4^{k+1})}, which keeps the condition number of
 #'   \eqn{W + 2\lambda D^\top D} below about \eqn{\kappa}, where the
 #'   solver is still accurate: \eqn{\kappa = 10^{16}} for the Kalman filter
 #'   and \eqn{10^{12}} for sparse QR or Cholesky.
 #'
-#' For small `n` and `k` the first is smaller. Otherwise there is a gap in the
-#' path between the polynomial fit and the second fit.
+#' For small `n` and `k` the first is smaller. Otherwise the second fit has
+#' more than about `k + 2` degrees of freedom.
 #'
 #' Internally `x` is rescaled to span `n` and the weights to sum to 1, so
 #' these values do not depend on the scale of `x`, `y`, or `weights`.
@@ -271,7 +275,9 @@ bw_lambda_max <- function(
   linear_solver = c("kalman_filter", "sparse_qr", "sparse_cholesky")
 ) {
   linear_solver <- rlang::arg_match(linear_solver)
-  near_poly <- 8 * n^(2 * k + 1) / ((k + 2) * pi / 2)^(2 * k + 2)
+  # about one effective degree of freedom beyond the polynomial fit
+  ck <- 0.15 + 0.4 / (k + 1)^2
+  one_more_df <- ck * n^(2 * k + 1) / ((k + 2) * pi / 2)^(2 * k + 2)
   kappa <- if (linear_solver == "kalman_filter") 1e16 else 1e12
-  min(near_poly, kappa / (2 * n * 4^(k + 1)))
+  min(one_more_df, kappa / (2 * n * 4^(k + 1)))
 }

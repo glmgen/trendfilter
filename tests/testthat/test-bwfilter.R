@@ -60,23 +60,26 @@ test_that("default path starts at the polynomial fit, then bw_lambda_max()", {
     expect_equal(fit$lambda[2], lmax)
     expect_equal(fit$lambda[50], 0.008 / (n * 4^(k + 1)))
     expect_false(is.unsorted(fit$dof))
-    expect_lt(fit$dof[2], k + 1.5)
+    # about one more degree of freedom than the polynomial fit
+    expect_gt(fit$dof[2], k + 1.5)
+    expect_lt(fit$dof[2], k + 2.5)
     expect_gt(fit$dof[50], 0.85 * n)
   }
 })
 
 test_that("bw_lambda_max() is the smaller of the formula and the solver cap", {
-  expect_equal(bw_lambda_max(50, 3), 8 * 50^7 / (2.5 * pi)^8)
+  expect_equal(bw_lambda_max(50, 3), (0.15 + 0.4 / 16) * 50^7 / (2.5 * pi)^8)
+  expect_equal(bw_lambda_max(50, 0), 0.55 * 50 / pi^2)
   expect_equal(bw_lambda_max(5000, 3), 1e16 / (2 * 5000 * 4^4))
   expect_equal(bw_lambda_max(5000, 3, "sparse_qr"), 1e12 / (2 * 5000 * 4^4))
   # the default lambda_max depends on the solver once the cap binds
-  # (n = 3000, k = 1: the cap binds for Cholesky but not the Kalman filter)
-  n_big <- 3000L
-  y_big <- sin(1:n_big / 300) + rnorm(n_big, sd = .3)
+  # (n = 5000, k = 1: the cap binds for Cholesky but not the Kalman filter)
+  n_big <- 5000L
+  y_big <- sin(1:n_big / 500) + rnorm(n_big, sd = .3)
   chol <- bwfilter_control_list(linear_solver = "sparse_cholesky")
   lam_kf <- bwfilter(y_big, nlambda = 2L)$lambda[2]
   lam_chol <- bwfilter(y_big, nlambda = 2L, control = chol)$lambda[2]
-  expect_equal(lam_kf, 8 * n_big^3 / (1.5 * pi)^4)
+  expect_equal(lam_kf, 0.25 * n_big^3 / (1.5 * pi)^4)
   expect_equal(lam_chol, 1e12 / (2 * n_big * 4^2))
   expect_equal(lam_chol, bw_lambda_max(n_big, 1, "sparse_cholesky"))
 })

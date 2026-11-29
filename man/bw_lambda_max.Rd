@@ -22,11 +22,15 @@ A single positive number.
 }
 \description{
 The default sequence in \code{\link[=bwfilter]{bwfilter()}} starts at \code{lambda = Inf} (the
-polynomial fit, computed directly). The next value is the smaller of
+polynomial fit with \code{k + 1} effective degrees of freedom, computed
+directly). The next value is the smaller of
 \itemize{
-\item \eqn{8 n^{2k+1} / ((k+2)\pi/2)^{2(k+1)}}, which gives a fit with
-about \code{k + 1.1} effective degrees of freedom (from the smallest nonzero
-eigenvalue of \eqn{D^\top D}, roughly \eqn{((k+2)\pi / (2n))^{2(k+1)}}),
+\item \eqn{c_k n^{2k+1} / ((k+2)\pi/2)^{2(k+1)}} with
+\eqn{c_k = 0.15 + 0.4 / (k+1)^2}, which gives a fit with about \code{k + 2}
+effective degrees of freedom. The scaling comes from the smallest nonzero
+eigenvalue of \eqn{D^\top D}, roughly \eqn{((k+2)\pi / (2n))^{2(k+1)}},
+and \eqn{c_k} was calibrated numerically (for evenly spaced \code{x} and
+equal weights it gives between \code{k + 1.95} and \code{k + 2.02}),
 \item \eqn{\kappa / (2 n 4^{k+1})}, which keeps the condition number of
 \eqn{W + 2\lambda D^\top D} below about \eqn{\kappa}, where the
 solver is still accurate: \eqn{\kappa = 10^{16}} for the Kalman filter
@@ -34,8 +38,8 @@ and \eqn{10^{12}} for sparse QR or Cholesky.
 }
 }
 \details{
-For small \code{n} and \code{k} the first is smaller. Otherwise there is a gap in the
-path between the polynomial fit and the second fit.
+For small \code{n} and \code{k} the first is smaller. Otherwise the second fit has
+more than about \code{k + 2} degrees of freedom.
 
 Internally \code{x} is rescaled to span \code{n} and the weights to sum to 1, so
 these values do not depend on the scale of \code{x}, \code{y}, or \code{weights}.
