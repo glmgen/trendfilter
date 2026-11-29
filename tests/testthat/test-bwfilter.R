@@ -69,12 +69,16 @@ test_that("bw_lambda_max() is the smaller of the formula and the solver cap", {
   expect_equal(bw_lambda_max(50, 3), 8 * 50^7 / (2.5 * pi)^8)
   expect_equal(bw_lambda_max(5000, 3), 1e16 / (2 * 5000 * 4^4))
   expect_equal(bw_lambda_max(5000, 3, "sparse_qr"), 1e12 / (2 * 5000 * 4^4))
-  fit <- bwfilter(
-    y,
-    nlambda = 3L,
-    control = bwfilter_control_list(linear_solver = "sparse_cholesky")
-  )
-  expect_equal(fit$lambda[2], bw_lambda_max(n, 3, "sparse_cholesky"))
+  # the default lambda_max depends on the solver once the cap binds
+  # (n = 3000, k = 1: the cap binds for Cholesky but not the Kalman filter)
+  n_big <- 3000L
+  y_big <- sin(1:n_big / 300) + rnorm(n_big, sd = .3)
+  chol <- bwfilter_control_list(linear_solver = "sparse_cholesky")
+  lam_kf <- bwfilter(y_big, nlambda = 2L)$lambda[2]
+  lam_chol <- bwfilter(y_big, nlambda = 2L, control = chol)$lambda[2]
+  expect_equal(lam_kf, 8 * n_big^3 / (1.5 * pi)^4)
+  expect_equal(lam_chol, 1e12 / (2 * n_big * 4^2))
+  expect_equal(lam_chol, bw_lambda_max(n_big, 1, "sparse_cholesky"))
 })
 
 test_that("prediction handles lambda = Inf and interpolates in log(lambda)", {
@@ -104,7 +108,9 @@ test_that("lambda = 0 interpolates and nlambda = 1 works", {
   )
   expect_equal(fit$lambda[50] / fit$lambda[2], 1e-4)
   expect_identical(bwfilter(y, nlambda = 1L)$lambda, Inf)
-  expect_identical(bwfilter(y, nlambda = 2L)$lambda, c(Inf, bw_lambda_max(n, 3)))
+  # default k = 1
+  expect_identical(bwfilter(y, nlambda = 2L)$lambda, c(Inf, bw_lambda_max(n, 1)))
+  expect_error(bwfilter(y, nlambda = 0L))
   # Inf may also be supplied by the user
   fit <- bwfilter(y, lambda = c(1, Inf))
   expect_equal(fit$lambda, c(Inf, 1))

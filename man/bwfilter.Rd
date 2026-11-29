@@ -2,13 +2,13 @@
 % Please edit documentation in R/bwfilter.R
 \name{bwfilter}
 \alias{bwfilter}
-\title{Estimate the Butterworth-type (squared ell-2) filter}
+\title{Estimate the Bohlmann-Whittaker (BW) (squared ell-2) filter}
 \usage{
 bwfilter(
   y,
   x = seq_along(y),
   weights = rep(1, n),
-  k = 3L,
+  k = 1L,
   lambda = NULL,
   nlambda = 50L,
   lambda_max = bw_lambda_max(n, k, control$linear_solver),
@@ -38,8 +38,9 @@ weighted least squares polynomial fit of degree \code{k}. The default, \code{NUL
 uses \code{Inf} followed by \code{nlambda - 1} values decreasing geometrically from
 \code{lambda_max} to \code{lambda_min}.}
 
-\item{nlambda}{Integer. Number of \code{lambda} values in the default sequence,
-including \code{Inf}.}
+\item{nlambda}{Integer. Number of \code{lambda} values in the default sequence.
+The first of these is \code{lambda = Inf} (the polynomial fit), so
+\code{nlambda = 5} gives \code{Inf} followed by 4 finite values.}
 
 \item{lambda_max}{The largest finite \code{lambda} in the default sequence. The
 default, \code{\link[=bw_lambda_max]{bw_lambda_max()}}, depends only on \code{n}, \code{k}, and the solver.}
@@ -105,13 +106,16 @@ of the \eqn{\ell_1} penalty:
 where \eqn{\lambda} controls the balance between the fit to the data and the
 amount of smoothness, \eqn{\mathbb{D}_n^{(k+1)}} is the \eqn{(k+1)}-th order
 discrete derivative matrix (a function of \eqn{x}), and the weights are
-rescaled to sum to 1. For evenly spaced data and \code{k = 1} this is the
-Hodrick-Prescott filter; more generally it is a discrete analogue of a
+rescaled to sum to 1. For evenly spaced data and \code{k = 1} this is also
+called the Hodrick-Prescott filter; more generally it is a discrete analogue of a
 smoothing spline (or Butterworth filter).
 
 Because the penalty is quadratic, the solution is available in closed form,
-\eqn{\hat\theta = (W + 2\lambda D^\top D)^{-1} W y}, so each value of
-\code{lambda} requires only a single banded linear solve (no ADMM iterations).
+\eqn{\hat\theta = (W + 2\lambda D^\top D)^{-1} W y}, so a single singular
+value decomposition could be used to compute the solution at many
+\eqn{\lambda}.
+However, the default optimizer uses the Kalman Filter/Smoother, for
+faster and more robust computation when the number of observations is large.
 }
 \examples{
 x <- 1:100 / 101 * 2 * pi

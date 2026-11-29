@@ -1,4 +1,4 @@
-#' Estimate the Butterworth-type (squared ell-2) filter
+#' Estimate the Bohlmann-Whittaker (BW) (squared ell-2) filter
 #'
 #' @description
 #' Given observations \eqn{y} at locations \eqn{x}, `bwfilter()` estimates the
@@ -12,13 +12,16 @@
 #' where \eqn{\lambda} controls the balance between the fit to the data and the
 #' amount of smoothness, \eqn{\mathbb{D}_n^{(k+1)}} is the \eqn{(k+1)}-th order
 #' discrete derivative matrix (a function of \eqn{x}), and the weights are
-#' rescaled to sum to 1. For evenly spaced data and `k = 1` this is the
-#' Hodrick-Prescott filter; more generally it is a discrete analogue of a
+#' rescaled to sum to 1. For evenly spaced data and `k = 1` this is also
+#' called the Hodrick-Prescott filter; more generally it is a discrete analogue of a
 #' smoothing spline (or Butterworth filter).
 #'
 #' Because the penalty is quadratic, the solution is available in closed form,
-#' \eqn{\hat\theta = (W + 2\lambda D^\top D)^{-1} W y}, so each value of
-#' `lambda` requires only a single banded linear solve (no ADMM iterations).
+#' \eqn{\hat\theta = (W + 2\lambda D^\top D)^{-1} W y}, so a single singular
+#' value decomposition could be used to compute the solution at many
+#' \eqn{\lambda}.
+#' However, the default optimizer uses the Kalman Filter/Smoother, for
+#' faster and more robust computation when the number of observations is large.
 #'
 #' @inheritParams trendfilter
 #' @param k Integer. Order of the penalty is `k + 1`, as in [trendfilter()].
@@ -28,8 +31,9 @@
 #'   weighted least squares polynomial fit of degree `k`. The default, `NULL`,
 #'   uses `Inf` followed by `nlambda - 1` values decreasing geometrically from
 #'   `lambda_max` to `lambda_min`.
-#' @param nlambda Integer. Number of `lambda` values in the default sequence,
-#'   including `Inf`.
+#' @param nlambda Integer. Number of `lambda` values in the default sequence.
+#'   The first of these is `lambda = Inf` (the polynomial fit), so
+#'   `nlambda = 5` gives `Inf` followed by 4 finite values.
 #' @param lambda_max The largest finite `lambda` in the default sequence. The
 #'   default, [bw_lambda_max()], depends only on `n`, `k`, and the solver.
 #' @param lambda_min Optional value for the smallest `lambda` to use (> 0).
@@ -91,7 +95,7 @@ bwfilter <- function(
   y,
   x = seq_along(y),
   weights = rep(1, n),
-  k = 3L,
+  k = 1L,
   lambda = NULL,
   nlambda = 50L,
   lambda_max = bw_lambda_max(n, k, control$linear_solver),
@@ -106,13 +110,18 @@ bwfilter <- function(
   assert_numeric(x, finite = TRUE, len = n)
   assert_numeric(weights, lower = 0, finite = TRUE, len = n)
   assert_integerish(k, lower = 0L, upper = n - 2L, len = 1L)
+  assert_integerish(nlambda, lower = 1L, len = 1L)
+  if (nlambda > 1000L) {
+    cli_warn(
+      "`nlambda` was specified to be very large. Computation may be slow."
+    )
+  }
   if (sum(weights > 0) < k + 2L) {
     cli_abort("At least {.val {k + 2}} observations must have positive weight.")
   }
   if (anyDuplicated(x)) {
     cli_abort("The values of {.arg x} must be unique.")
   }
-  assert_integerish(nlambda, lower = 1L, len = 1L)
   assert_numeric(
     lambda_max,
     len = 1L,
@@ -162,13 +171,16 @@ bwfilter <- function(
     } else if (nlambda == 2L) {
       c(Inf, lambda_max)
     } else {
-      c(Inf, get_lambda_seq_r(
-        double(nlambda - 1L),
-        lambda_max,
-        lambda_min %||% -1.0,
-        lambda_min_ratio,
-        nlambda - 1L
-      ))
+      c(
+        Inf,
+        get_lambda_seq_r(
+          double(nlambda - 1L),
+          lambda_max,
+          lambda_min %||% -1.0,
+          lambda_min_ratio,
+          nlambda - 1L
+        )
+      )
     }
   } else {
     lambda <- sort(lambda, decreasing = TRUE)
