@@ -20,8 +20,11 @@ Imports:
     rlang,
     tvdenoising (>= 1.0.0)
 Suggests: 
+    knitr,
     Matrix,
+    rmarkdown,
     testthat (>= 3.0.0)
+VignetteBuilder: knitr
 LinkingTo: 
     dspline,
     Rcpp,

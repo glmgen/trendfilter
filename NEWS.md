@@ -21,6 +21,7 @@
   finished, giving wrong solutions. It now uses an orthogonal shift, which
   is equivalent because those steps carry no information. The Kalman
   filter is now the most accurate solver for ill-conditioned problems.
+* Add a vignette comparing the accuracy of the linear solvers.
 * Initial CRAN submission.
 * add option to ues `sparse_cholesky` as a solver.
 
