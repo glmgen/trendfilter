@@ -127,17 +127,21 @@ test_that("unsorted x is handled and zero weights are allowed", {
 
   w0 <- w
   w0[c(1, 3, 20, n)] <- 0
+  # zero weights in the diffuse phase of the Kalman filter (first k + 1
+  # observations) matter for uneven x, where each step's transition differs
   for (k in 0:3) {
-    for (s in c("kalman_filter", "sparse_qr", "sparse_cholesky")) {
-      fit <- bwfilter(
-        y, x_even, w0,
-        k = k, lambda = lam, standardize = FALSE, compute_dof = TRUE,
-        control = bwfilter_control_list(linear_solver = s)
-      )
-      for (i in seq_along(lam)) {
-        r <- bw_dense(y, x_even, w0, k, lam[i])
-        expect_equal(fit$theta[, i], r$theta, tolerance = 1e-6)
-        expect_equal(fit$dof[i], r$dof, tolerance = 1e-6)
+    for (x in list(x_even, x_uneven)) {
+      for (s in c("kalman_filter", "sparse_qr", "sparse_cholesky")) {
+        fit <- bwfilter(
+          y, x, w0,
+          k = k, lambda = lam, standardize = FALSE, compute_dof = TRUE,
+          control = bwfilter_control_list(linear_solver = s)
+        )
+        for (i in seq_along(lam)) {
+          r <- bw_dense(y, x, w0, k, lam[i])
+          expect_equal(fit$theta[, i], r$theta, tolerance = 1e-6)
+          expect_equal(fit$dof[i], r$dof, tolerance = 1e-6)
+        }
       }
     }
   }
@@ -174,6 +178,43 @@ test_that("Kalman filter handles zero weights in the diffuse initialization", {
   short <- trendfilter_control_list(admm_control = admm_control_list(max_iter = 10L))
   fit <- trendfilter(y, weights = w0, k = 2, lambda = c(1, .1), control = short)
   expect_false(anyNA(fit$theta))
+})
+
+test_that("Kalman filter solves the ADMM system exactly with zero weights", {
+  # (W + rho D'D) theta = W y + rho D'c, with c != 0 as inside ADMM
+  set.seed(1)
+  m <- 40
+  xs <- list(1:m, sort(runif(m, 0, 40)))
+  for (k in 1:3) {
+    for (x in xs) {
+      D <- as.matrix(dspline::d_mat(k, x, tf_weighting = FALSE))
+      for (z in list(integer(0), 1, 1:2, 20, c(m - 1, m))) {
+        yy <- sin(x) + rnorm(m, sd = .2)
+        ww <- runif(m, .5, 2)
+        ww[z] <- 0
+        cc <- rnorm(m - k)
+        ref <- solve(diag(ww) + 3 * crossprod(D), ww * yy + 3 * crossprod(D, cc))
+        kf <- linear_single_solve_test(2L, yy, ww, x, 3, cc)
+        expect_equal(kf, drop(ref), tolerance = 1e-8)
+      }
+    }
+  }
+})
+
+test_that("ADMM with the Kalman filter matches sparse QR (repeated solves)", {
+  w0 <- w
+  w0[c(1, 3, 20, n)] <- 0
+  ctl <- function(s) {
+    trendfilter_control_list(
+      admm_control = admm_control_list(linear_solver = s, tolerance = 1e-10)
+    )
+  }
+  for (ww in list(w, w0)) {
+    f_kf <- trendfilter(y, weights = ww, k = 2, nlambda = 10, control = ctl("kalman_filter"))
+    f_qr <- trendfilter(y, weights = ww, k = 2, nlambda = 10, control = ctl("sparse_qr"))
+    expect_equal(f_kf$theta, f_qr$theta, tolerance = 1e-8)
+    expect_true(all(f_kf$iters < 1e4))
+  }
 })
 
 test_that("default path stops early as in glmnet, user lambda does not", {

@@ -9,6 +9,11 @@
   interpolate, as in `glmnet`.
 * Fix `NaN` results in `trendfilter()` (Kalman filter solver) and in the
   default `lambda` sequence when some `weights` are zero.
+* Fix the Kalman filter solver when a zero weight falls among the first
+  `k + 1` observations (wrong transitions afterwards for unevenly spaced `x`
+  or inside ADMM), and reset its smoother state between ADMM iterations,
+  which made `trendfilter()` disagree with the other solvers and converge
+  slowly.
 * Initial CRAN submission.
 * add option to ues `sparse_cholesky` as a solver.
 
