@@ -190,15 +190,29 @@ void LinearSystem::kf_iter(const Eigen::VectorXd& y, const Eigen::ArrayXd& w,
   r1.setZero();
   // Step i is the transition into state i, which is row i - k of D (and
   // of c) for i >= k. The first k transitions start from the diffuse
-  // initial state, so they carry no information; they use row 0. The
-  // diffuse phase lasts until k observations with positive weight have
-  // been seen, so with zero weights it can end after d > k steps.
+  // initial state, so they carry no information, and any invertible
+  // transition gives the same answer. Use a cyclic shift (orthogonal, no
+  // noise): D's first row can have a tiny last coefficient (e.g., a large
+  // first gap in x), and applying it k times shrinks the diffuse variance
+  // below tolerance, so the diffuse phase never ends. The diffuse phase lasts
+  // until k observations with positive weight have been seen, so with zero
+  // weights it can end after d > k steps.
+  MatrixXd T_init = MatrixXd::Zero(1, k);
+  T_init(0, k - 1) = 1.0;
   auto set_row = [&](int i) {
-    int j = std::max(i - k, 0);
+    if (i < k) {
+      T.row(0) = T_init;
+      rqr = 0.0;
+      return 0;
+    }
+    int j = i - k;
     if (!equal_space) {
       T.row(0) = Dseq.row(j);
       s = s_seq(j);
       rqr = RQR(j);
+    } else {
+      T.row(0) = Dseq.row(0);
+      rqr = RQR(0);
     }
     return j;
   };
