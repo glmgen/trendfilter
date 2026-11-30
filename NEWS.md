@@ -21,6 +21,15 @@
   finished, giving wrong solutions. It now uses an orthogonal shift, which
   is equivalent because those steps carry no information. The Kalman
   filter is now the most accurate solver for ill-conditioned problems.
+* `trendfilter()` and `bwfilter()` now require at least `k + 1` observations
+  with positive weight (the minimum for a unique solution). Previously
+  `trendfilter()` with all-zero weights silently returned `NaN`s after
+  running ADMM to its iteration limit, and `bwfilter()` required `k + 2`.
+* The Kalman filter solver now skips leading observations with zero weight
+  and fills them in afterwards (exactly, from the rows of the difference
+  matrix that involve them). Running the diffuse initialization through a
+  long leading run of zero weights lost precision, with errors of order 1
+  after about 30 zeros for `k = 3`.
 * Add a vignette comparing the accuracy of the linear solvers.
 * Initial CRAN submission.
 * add option to ues `sparse_cholesky` as a solver.

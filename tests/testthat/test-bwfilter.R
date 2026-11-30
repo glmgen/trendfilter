@@ -156,6 +156,24 @@ test_that("unsorted x is handled and zero weights are allowed", {
   expect_true(all(is.finite(lam0) & lam0 > 0))
 })
 
+test_that("exactly k + 1 positive weights gives the interpolating polynomial", {
+  wk <- rep(0, n)
+  wk[c(30, 31, n)] <- 1 # leading zeros, a gap, no trailing zeros
+  xs <- x_uneven
+  yk <- 1 + xs / 10 - (xs / 30)^2
+  for (s in c("kalman_filter", "sparse_qr", "sparse_cholesky")) {
+    fit <- bwfilter(
+      yk, xs, wk, k = 2, compute_dof = TRUE,
+      control = bwfilter_control_list(linear_solver = s)
+    )
+    # extrapolating from 3 points is badly conditioned: QR and Cholesky
+    # lose some accuracy, the Kalman filter does not
+    tol <- if (s == "kalman_filter") 1e-8 else 1e-2
+    expect_equal(fit$theta, matrix(yk, n, length(fit$lambda)), tolerance = tol)
+    expect_equal(fit$dof, rep(3, length(fit$lambda)), tolerance = 1e-6)
+  }
+})
+
 test_that("bwfilter objects work with trendfilter methods", {
   fit <- bwfilter(y, lambda = lam)
   expect_s3_class(fit, c("bwfilter", "trendfilter"))
@@ -166,7 +184,8 @@ test_that("bwfilter objects work with trendfilter methods", {
 test_that("bwfilter argument checks", {
   expect_error(bwfilter(y, k = n - 1L))
   expect_error(bwfilter(y, x = c(1, 1:(n - 1))))
-  expect_error(bwfilter(y, weights = c(rep(0, n - 2), 1, 1), k = 1))
+  expect_error(bwfilter(y, weights = c(rep(0, n - 1), 1), k = 1), "positive weight")
+  expect_error(bwfilter(y, weights = rep(0, n)), "positive weight")
   expect_error(bwfilter(y, control = trendfilter_control_list()))
   expect_error(bwfilter_control_list(linear_solver = "foo"))
 })
@@ -222,6 +241,24 @@ test_that("Kalman filter is exact for polynomials with a large first gap", {
     ref <- solve(diag(m) / m + 1e-4 * crossprod(D), yy / m + 1e-4 * crossprod(D, cc))
     kf <- linear_single_solve_test(2L, yy, rep(1 / m, m), x, 1e-4, cc)
     expect_equal(kf, drop(ref), tolerance = 1e-8)
+  }
+})
+
+test_that("Kalman filter is exact with many leading zero weights", {
+  # The exact diffuse initialization used to run through all leading zeros,
+  # and its covariances grew polynomially, losing precision (errors of order
+  # 1 after ~30 zeros with k = 4). Now they are skipped and back-filled.
+  m <- 60
+  for (x in list(1:m, sort(runif(m, 0, m)))) {
+    for (k in 3:4) {
+      for (start in c(1, 21, 41)) {
+        ww <- rep(0, m)
+        ww[start + 0:(k - 1)] <- 1 / k
+        yy <- 1 + x / 10 - (x / 30)^2
+        kf <- linear_single_solve_test(2L, yy, ww, x, 1, double(m - k))
+        expect_equal(kf, yy, tolerance = 1e-8)
+      }
+    }
   }
 })
 

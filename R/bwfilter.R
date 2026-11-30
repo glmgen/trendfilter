@@ -116,8 +116,11 @@ bwfilter <- function(
       "`nlambda` was specified to be very large. Computation may be slow."
     )
   }
-  if (sum(weights > 0) < k + 2L) {
-    cli_abort("At least {.val {k + 2}} observations must have positive weight.")
+  if (sum(weights > 0) < k + 1L) {
+    cli_abort(c(
+      "At least {.val {k + 1}} observations must have positive weight.",
+      i = "With fewer, the solution is not unique."
+    ))
   }
   if (anyDuplicated(x)) {
     cli_abort("The values of {.arg x} must be unique.")

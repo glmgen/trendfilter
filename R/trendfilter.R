@@ -17,7 +17,9 @@
 #' @param x vector of positions at which the `y` have been observed, defaults
 #'   to `1:n`. These should be in increasing order, but will be sorted if
 #'   necessary.
-#' @param weights vector of weights for the observations, defaults to `rep(1, n)`.
+#' @param weights vector of nonnegative weights for the observations, defaults
+#'   to `rep(1, n)`. At least `k + 1` must be positive. Observations with zero
+#'   weight do not affect the fit, but the estimate is still returned there.
 #'   Note that internally, these are rescaled to sum to 1.
 #' @param k Integer. Degree of the piecewise polynomial curve to be
 #'   estimated. For example, `k = 0` corresponds to a piecewise constant
@@ -118,6 +120,12 @@ trendfilter <- function(
   assert_numeric(weights, lower = 0, finite = TRUE, len = n)
   assert_integerish(k, lower = 0L, upper = n - 1L, len = 1L)
   assert_integerish(nlambda, lower = 1L, len = 1L)
+  if (sum(weights > 0) < k + 1L) {
+    cli_abort(c(
+      "At least {.val {k + 1}} observations must have positive weight.",
+      i = "With fewer, the solution is not unique."
+    ))
+  }
   assert_numeric(
     lambda_max,
     len = 1L,
