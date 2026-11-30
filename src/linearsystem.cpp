@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <tuple>
@@ -174,8 +175,18 @@ void LinearSystem::kf_iter(const Eigen::VectorXd& y, const Eigen::ArrayXd& w,
   int n = y.size();
   int k = a1.size();
   sol = VectorXd::Zero(n);
+  // Leading observations with zero weight carry no information, and the
+  // rows of D that involve them (rows 0, ..., f - 1) can always be satisfied
+  // exactly by choosing those values. So filter from the first positive
+  // weight, f, and fill in theta_{f-1}, ..., theta_0 afterwards by solving
+  // (D theta)_j = c_j for theta_j. Otherwise the exact diffuse
+  // initialization runs through all the leading zeros, and its covariances
+  // grow polynomially in the number of steps, losing precision to
+  // cancellation (errors of order 1 after ~30 leading zeros with k = 4).
+  int f = 0;
+  while (f < n - 1 && !(w(f) > 0)) f++;
   // initialize or reset iterator
-  d = 0;
+  d = f;
   rankp = k;
   double rqr = RQR(0);
   double s = s_seq(0);
@@ -184,8 +195,41 @@ void LinearSystem::kf_iter(const Eigen::VectorXd& y, const Eigen::ArrayXd& w,
   P1 = MatrixXd::Zero(k, k);
   P1inf = MatrixXd::Identity(k, k);
   Pinf.col(0) = Map<Eigen::VectorXd>(P1inf.data(), k * k);
+  // the smoother recursions start from zero at the end of the series
+  r.setZero();
+  r1.setZero();
+  // Step i is the transition into state i, which is row i - k of D (and
+  // of c) for i >= k. The first k transitions start from the diffuse
+  // initial state, so they carry no information, and any invertible
+  // transition gives the same answer. Use a cyclic shift (orthogonal, no
+  // noise): D's first row can have a tiny last coefficient (e.g., a large
+  // first gap in x), and applying it k times shrinks the diffuse variance
+  // below tolerance, so the diffuse phase never ends. The diffuse phase lasts
+  // until k observations with positive weight have been seen, so with zero
+  // weights it can end after d > k steps.
+  MatrixXd T_init = MatrixXd::Zero(1, k);
+  T_init(0, k - 1) = 1.0;
+  auto set_row = [&](int i) {
+    if (i - f < k) {
+      T.row(0) = T_init;
+      rqr = 0.0;
+      return 0;
+    }
+    int j = i - k;
+    if (!equal_space) {
+      T.row(0) = Dseq.row(j);
+      s = s_seq(j);
+      rqr = RQR(j);
+    } else {
+      T.row(0) = Dseq.row(0);
+      rqr = RQR(0);
+    }
+    return j;
+  };
   while (rankp > 0 && d < n) {
-    df1step(y(d), 1, 1 / w(d), T, rqr, a1, P1, P1inf, rankp, vt_b, Ft_b,
+    int j = set_row(d);
+    double cd = d - f >= k ? c(j) / s : 0.0;
+    df1step(y(d), cd, 1, 1 / w(d), T, rqr, a1, P1, P1inf, rankp, vt_b, Ft_b,
             Finf_b, Kt_b, Kinf_b);
     at.col(d + 1) = a1;
     vt(d) = vt_b;
@@ -198,38 +242,31 @@ void LinearSystem::kf_iter(const Eigen::VectorXd& y, const Eigen::ArrayXd& w,
     d++;
   }
   for (int i = d; i < n; i++) {
-    if (!equal_space) 
-        rqr = RQR(i - d);
-    f1step(y(i), c(i - d) / s, 1, 1 / w(i), T, rqr, a1, P1,
-           vt_b, Ft_b, Kt_b); 
+    int j = set_row(i);
+    f1step(y(i), c(j) / s, 1, 1 / w(i), T, rqr, a1, P1,
+           vt_b, Ft_b, Kt_b);
     vt(i) = vt_b;
     Ft(i) = Ft_b;
     Kt.col(i) = Kt_b;
     at.col(i + 1) = a1;
     Pt.col(i + 1) = Map<VectorXd>(P1.data(), k * k);
-    // update transition matrix T for next iterate:
-    if (!equal_space && i < n - 1) {
-      T.row(0) = Dseq.row(i - d + 1);
-      s = s_seq(i - d + 1);
-    }
   }
   for (int i = n - 1; i >= d; i--) {
+    set_row(i);
     P1 = Map<MatrixXd>(Pt.col(i + 1).data(), k, k);
     sol(i) = at.col(i + 1)(0) - P1.row(0) * r;
     L0.col(0) = Kt.col(i) / Ft(i);
     r1 = r - L0.transpose() * r;
     r1(0) -=  vt(i) / Ft(i); 
     r = T.transpose() * r1;
-    // update transition matrix T for next iterate:
-    if (!equal_space && i > d)
-      T.row(0) = Dseq.row(i - d - 1);
   }
-  for (int i = d - 1; i >= 0; i--) {
+  for (int i = d - 1; i >= f; i--) {
     P1 = Map<MatrixXd>(Pt.col(i + 1).data(), k, k);
     P1inf = Map<MatrixXd>(Pinf.col(i + 1).data(), k, k);
     a1 = at.col(i + 1);
     sol(i) = a1(0) - P1.row(0) * r - P1inf.row(0) * r1;
-    if (i > 0) {
+    if (i > f) {
+      set_row(i);
       if (Finf(i) > 0) {
         // simple version w/o mat multiplication:
         L0.col(0) = Kinf.col(i) / Finf(i);
@@ -249,5 +286,15 @@ void LinearSystem::kf_iter(const Eigen::VectorXd& y, const Eigen::ArrayXd& w,
         r1 = T.transpose() * rtmp;
       }
     }
+  }
+  // Leading zero weights: row j of D gives
+  //   theta_{j+k} = sum_m T_m theta_{j+k-1-m} + c_j / s_j,
+  // so solve for theta_j (the m = k - 1 term).
+  for (int j = f - 1; j >= 0; j--) {
+    int row = equal_space ? 0 : j;
+    double sj = s_seq(row);
+    double acc = sol(j + k) - c(j) / sj;
+    for (int m = 0; m < k - 1; m++) acc -= Dseq(row, m) * sol(j + k - 1 - m);
+    sol(j) = acc / Dseq(row, k - 1);
   }
 }

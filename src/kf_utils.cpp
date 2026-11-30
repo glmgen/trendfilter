@@ -1,6 +1,8 @@
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 #include <tuple>
+#include <cmath>
+#include <limits>
 #include <Rcpp.h>
 #include <RcppEigen.h>
 #include "utils.h"
@@ -104,10 +106,18 @@ void f1step(double y, double c, double Z, double H, const Eigen::MatrixXd& A,
   Ptemp(0, 0) += RQR;
 
   vt = y - Z * a_temp(0);
-  Ft = pow(Z, 2) * Ptemp(0, 0) + H;
   Kt = Ptemp.col(0) * Z;
-  a = a_temp + Kt * vt / Ft;
-  P = Ptemp - Kt * Z * Ptemp.row(0) / Ft;
+  if (!std::isfinite(H)) {
+    // Zero weight (H = 1 / w = Inf): treat as a missing observation, so
+    // prediction only, no update. Ft = Inf zeroes the gain in the smoother.
+    Ft = std::numeric_limits<double>::infinity();
+    a = a_temp;
+    P = Ptemp;
+  } else {
+    Ft = pow(Z, 2) * Ptemp(0, 0) + H;
+    a = a_temp + Kt * vt / Ft;
+    P = Ptemp - Kt * Z * Ptemp.row(0) / Ft;
+  }
   // symmetrize
   Ptemp = P;
   Ptemp += P.transpose();
@@ -130,7 +140,7 @@ void f1step(double y, double c, double Z, double H, const Eigen::MatrixXd& A,
   }
 }
 
-void df1step(double y, double Z, double H, const Eigen::MatrixXd& A, double RQR,
+void df1step(double y, double c, double Z, double H, const Eigen::MatrixXd& A, double RQR,
   Eigen::VectorXd& a, Eigen::MatrixXd& P, Eigen::MatrixXd& Pinf, int& rankp,
   double& vt, double& Ft, double& Finf, Eigen::VectorXd& Kt, Eigen::VectorXd& Kinf) {
   double tol = Eigen::NumTraits<double>::epsilon();
@@ -139,6 +149,7 @@ void df1step(double y, double Z, double H, const Eigen::MatrixXd& A, double RQR,
   MatrixXd Ptemp(k, k);
 
   a = A * a;
+  a(0) += c;
   P = computePtemp(A, P);  // A * P * A.transpose();
   P(0, 0) += RQR;
   Pinf = computePtemp(A, Pinf);  // A * Pinf * A.transpose();
@@ -149,7 +160,12 @@ void df1step(double y, double Z, double H, const Eigen::MatrixXd& A, double RQR,
   Kinf = Pinf.col(0) * Z;
   Finf = Z * Kinf(0);
 
-  if (Finf > tol) {  // should always happen
+  if (!std::isfinite(H)) {
+    // Zero weight (H = 1 / w = Inf): treat as a missing observation, so
+    // prediction only, no update. Ft = Inf zeroes the gain in the smoother.
+    Finf = 0;
+    Ft = std::numeric_limits<double>::infinity();
+  } else if (Finf > tol) {  // should always happen
     a += vt * Kinf / Finf;
     P += Ft * Kinf * Kinf.transpose() / pow(Finf, 2);
     P -= Kt * Kinf.transpose() / Finf + Kinf * Kt.transpose() / Finf;
