@@ -1,0 +1,170 @@
+# Estimate the trendfilter
+
+Given observations \\y\\ at locations \\x\\ the trendfilter estimates
+the regression function \\\theta(x) = E\[Y\\ \|\\ X = x\]\\ by by
+minimizing the smoothness-penalized negative log-likelihood of the form:
+
+\$\$\hat{\theta} = \arg\min\_{\theta} \frac{1}{n} \sum\_{i=1}^n (y_i -
+\theta_i)^2 + \lambda\Vert \mathbb{D}\_n^{(k+1)}\theta\Vert_1, \$\$
+
+where \\\lambda\\ controls the balance between the fit to the data and
+the amount of smoothness, and \\\mathbb{D}\_n^{(k+1)}\\ is the
+\\(k+1)\\-th order discrete derivative matrix (a function of \\x\\).
+
+## Usage
+
+``` r
+trendfilter(
+  y,
+  x = seq_along(y),
+  weights = rep(1, n),
+  k = 3L,
+  family = c("gaussian", "logistic", "poisson"),
+  method = c("admm", "pdip", "hybrid"),
+  lambda = NULL,
+  nlambda = 50L,
+  lambda_max = NULL,
+  lambda_min = NULL,
+  lambda_min_ratio = 1e-05,
+  standardize = TRUE,
+  control = trendfilter_control_list()
+)
+```
+
+## Arguments
+
+- y:
+
+  vector of observations of length `n`
+
+- x:
+
+  vector of positions at which the `y` have been observed, defaults to
+  `1:n`. These should be in increasing order, but will be sorted if
+  necessary.
+
+- weights:
+
+  vector of weights for the observations, defaults to `rep(1, n)`. Note
+  that internally, these are rescaled to sum to 1.
+
+- k:
+
+  Integer. Degree of the piecewise polynomial curve to be estimated. For
+  example, `k = 0` corresponds to a piecewise constant curve.
+
+- family:
+
+  Character or function. Specifies the loss function to use. Valid
+  options are:
+
+  - `"gaussian"` - least squares loss (the default),
+
+  - `"binomial"` - logistic loss (classification),
+
+  - `"poisson"` - Poisson loss for count data
+
+  For any other type, a valid
+  [`stats::family()`](https://rdrr.io/r/stats/family.html) object may be
+  passed. Note that these will generally be much slower to estimate than
+  the built-in options passed as strings. So for example,
+  `family = "gaussian"` and `family = gaussian()` will produce the same
+  results, but the first will be much faster.character.
+
+- method:
+
+  Character. Specifies the estimation algorithm to use.
+
+- lambda:
+
+  Vector. A user supplied sequence of tuning parameters which determines
+  the balance between data fidelity and smoothness of the estimated
+  curve; larger `lambda` results in a smoother estimate. The default,
+  `NULL` results in an automatic computation based on `nlambda`, the
+  largest value of `lambda` that would result in a maximally smooth
+  estimate, and `lambda_min_ratio`. Supplying a value of `lambda`
+  overrides this behaviour. It is likely better to supply a decreasing
+  sequence of `lambda` values than a single (small) value. If supplied,
+  the user-defined `lambda` sequence is automatically sorted in
+  decreasing order.
+
+- nlambda:
+
+  Integer. Number of lambda values to use in the sequence.
+
+- lambda_max:
+
+  Optional value for the largest `lambda` to use.
+
+- lambda_min:
+
+  Optional value for the smallest `lambda` to use (\> 0).
+
+- lambda_min_ratio:
+
+  If neither `lambda` nor `lambda_min` is specified,
+  `lambda_min = lambda_max * lambda_min_ratio`. A very small value will
+  lead to the solution `theta = y` (for the Gaussian loss). This
+  argument has no effect if there is a user-defined `lambda` sequence.
+
+- standardize:
+
+  If `TRUE` (the default), `y` will be centered and scaled by its mean
+  and standard deviation (and the operation inverted for `theta`
+  internally). This can significantly speed convergence of the
+  algorithm.
+
+- control:
+
+  A list of control parameters for the estimation algorithm. See the
+  constructor
+  [`trendfilter_control_list()`](https://glmgen.github.io/trendfilter/reference/trendfilter_control_list.md).
+
+## Value
+
+An object with S3 class `trendfilter`. Among the list components:
+
+- `y` the input data.
+
+- `x` the vector of positions at which the data have been observed.
+
+- `weights` the vector of observation weights
+
+- `theta` the estimated curve evaluated at `x`. This is a matrix with
+  each column corresponding to one value of `lambda`.
+
+- `lambda` the values of `lambda` actually used in the algorithm.
+
+- `korder` degree of the estimated piecewise polynomial curve.
+
+- `dof` the estimated degrees of freedom of the solution
+
+- `iters` the required number of iterations for each value of `lambda`.
+
+- `objective` the value of the objective function for each value of
+  `lambda`.
+
+## References
+
+Tibshirani (2014). "Adaptive piecewise polynomial estimation via trend
+filtering," *Annals of Statistics*, **42**(1):285–323.
+[Link](https://www.stat.berkeley.edu/~ryantibs/papers/dspline.pdf)
+
+Tibshirani (2022), "Divided differences, falling factorials, and
+discrete splines: Another look at trend filtering and related problems,"
+*Foundations and Trends® in Machine Learning*, **15**(6):694-846.
+[Link](https://www.stat.berkeley.edu/~ryantibs/papers/trendfilter.pdf)
+
+## See also
+
+[`tvdenoising::tvdenoising()`](https://glmgen.github.io/tvdenoising/reference/tvdenoising.html)
+
+## Examples
+
+``` r
+x <- 1:100 / 101 * 2 * pi
+y <- sin(x) + .2 * rnorm(100)
+out <- trendfilter(y, x)
+
+plot(out)
+```
