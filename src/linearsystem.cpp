@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <tuple>
@@ -184,8 +185,27 @@ void LinearSystem::kf_iter(const Eigen::VectorXd& y, const Eigen::ArrayXd& w,
   P1 = MatrixXd::Zero(k, k);
   P1inf = MatrixXd::Identity(k, k);
   Pinf.col(0) = Map<Eigen::VectorXd>(P1inf.data(), k * k);
+  // the smoother recursions start from zero at the end of the series
+  r.setZero();
+  r1.setZero();
+  // Step i is the transition into state i, which is row i - k of D (and
+  // of c) for i >= k. The first k transitions start from the diffuse
+  // initial state, so they carry no information; they use row 0. The
+  // diffuse phase lasts until k observations with positive weight have
+  // been seen, so with zero weights it can end after d > k steps.
+  auto set_row = [&](int i) {
+    int j = std::max(i - k, 0);
+    if (!equal_space) {
+      T.row(0) = Dseq.row(j);
+      s = s_seq(j);
+      rqr = RQR(j);
+    }
+    return j;
+  };
   while (rankp > 0 && d < n) {
-    df1step(y(d), 1, 1 / w(d), T, rqr, a1, P1, P1inf, rankp, vt_b, Ft_b,
+    int j = set_row(d);
+    double cd = d >= k ? c(j) / s : 0.0;
+    df1step(y(d), cd, 1, 1 / w(d), T, rqr, a1, P1, P1inf, rankp, vt_b, Ft_b,
             Finf_b, Kt_b, Kinf_b);
     at.col(d + 1) = a1;
     vt(d) = vt_b;
@@ -198,31 +218,23 @@ void LinearSystem::kf_iter(const Eigen::VectorXd& y, const Eigen::ArrayXd& w,
     d++;
   }
   for (int i = d; i < n; i++) {
-    if (!equal_space) 
-        rqr = RQR(i - d);
-    f1step(y(i), c(i - d) / s, 1, 1 / w(i), T, rqr, a1, P1,
-           vt_b, Ft_b, Kt_b); 
+    int j = set_row(i);
+    f1step(y(i), c(j) / s, 1, 1 / w(i), T, rqr, a1, P1,
+           vt_b, Ft_b, Kt_b);
     vt(i) = vt_b;
     Ft(i) = Ft_b;
     Kt.col(i) = Kt_b;
     at.col(i + 1) = a1;
     Pt.col(i + 1) = Map<VectorXd>(P1.data(), k * k);
-    // update transition matrix T for next iterate:
-    if (!equal_space && i < n - 1) {
-      T.row(0) = Dseq.row(i - d + 1);
-      s = s_seq(i - d + 1);
-    }
   }
   for (int i = n - 1; i >= d; i--) {
+    set_row(i);
     P1 = Map<MatrixXd>(Pt.col(i + 1).data(), k, k);
     sol(i) = at.col(i + 1)(0) - P1.row(0) * r;
     L0.col(0) = Kt.col(i) / Ft(i);
     r1 = r - L0.transpose() * r;
     r1(0) -=  vt(i) / Ft(i); 
     r = T.transpose() * r1;
-    // update transition matrix T for next iterate:
-    if (!equal_space && i > d)
-      T.row(0) = Dseq.row(i - d - 1);
   }
   for (int i = d - 1; i >= 0; i--) {
     P1 = Map<MatrixXd>(Pt.col(i + 1).data(), k, k);
@@ -230,6 +242,7 @@ void LinearSystem::kf_iter(const Eigen::VectorXd& y, const Eigen::ArrayXd& w,
     a1 = at.col(i + 1);
     sol(i) = a1(0) - P1.row(0) * r - P1inf.row(0) * r1;
     if (i > 0) {
+      set_row(i);
       if (Finf(i) > 0) {
         // simple version w/o mat multiplication:
         L0.col(0) = Kinf.col(i) / Finf(i);

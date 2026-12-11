@@ -8,6 +8,11 @@
 * Fix `NaN` results from the Kalman filter solver when one of the first
   `k + 1` weights is zero: zero weights are now treated as missing
   observations.
+* Fix the Kalman filter solver when a zero weight falls among the first
+  `k + 1` observations (wrong transitions afterwards for unevenly spaced `x`
+  or inside ADMM), and reset its smoother state between ADMM iterations,
+  which made `trendfilter()` disagree with the other solvers and converge
+  slowly.
 
 # trendfilter 0.0.2
 
