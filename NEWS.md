@@ -25,6 +25,9 @@
   matrix that involve them). Running the diffuse initialization through a
   long leading run of zero weights lost precision, with errors of order 1
   after about 30 zeros for `k = 3`.
+* `predict()` interpolates between `lambda` values on their raw scale
+  instead of normalizing them first, which lost precision when the
+  `lambda` sequence spans more than about 16 orders of magnitude.
 
 # trendfilter 0.0.2
 
