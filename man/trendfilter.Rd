@@ -27,7 +27,9 @@ trendfilter(
 to \code{1:n}. These should be in increasing order, but will be sorted if
 necessary.}
 
-\item{weights}{vector of weights for the observations, defaults to \code{rep(1, n)}.
+\item{weights}{vector of nonnegative weights for the observations, defaults
+to \code{rep(1, n)}. At least \code{k + 1} must be positive. Observations with zero
+weight do not affect the fit, but the estimate is still returned there.
 Note that internally, these are rescaled to sum to 1.}
 
 \item{k}{Integer. Degree of the piecewise polynomial curve to be

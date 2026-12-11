@@ -28,6 +28,9 @@
 * `predict()` interpolates between `lambda` values on their raw scale
   instead of normalizing them first, which lost precision when the
   `lambda` sequence spans more than about 16 orders of magnitude.
+* `trendfilter()` now requires at least `k + 1` observations with positive
+  weight (the minimum for a unique solution). Previously, all-zero weights
+  silently returned `NaN`s after running ADMM to its iteration limit.
 
 # trendfilter 0.0.2
 
