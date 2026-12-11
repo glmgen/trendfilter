@@ -13,6 +13,13 @@
   or inside ADMM), and reset its smoother state between ADMM iterations,
   which made `trendfilter()` disagree with the other solvers and converge
   slowly.
+* Fix the Kalman filter's diffuse initialization for unevenly spaced `x`.
+  It applied the first row of the difference matrix `k` times; when that
+  row's last coefficient is small (for example, a large first gap in `x`),
+  the diffuse variance fell below tolerance and the initialization never
+  finished, giving wrong solutions. It now uses an orthogonal shift, which
+  is equivalent because those steps carry no information. The Kalman
+  filter is now the most accurate solver for ill-conditioned problems.
 
 # trendfilter 0.0.2
 

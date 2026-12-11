@@ -56,3 +56,27 @@ test_that("ADMM with the Kalman filter matches sparse QR (repeated solves)", {
     expect_true(all(f_kf$iters < 1e4))
   }
 })
+
+test_that("Kalman filter is exact for polynomials with a large first gap", {
+  # A large first gap makes the last coefficient of D's first row tiny. The
+  # diffuse initialization used to apply that row k times, lose the diffuse
+  # variance below tolerance, and never finish. Polynomials of degree k - 1
+  # are in the null space of D, so with c = 0 the solution is y for any rho,
+  # even where QR and Cholesky lose all accuracy.
+  m <- 50
+  x <- c(0, seq(8, 50, length.out = m - 1))
+  for (k in 3:5) {
+    yy <- drop(poly(x, k - 1) %*% seq_len(k - 1)) + 1
+    for (rho in c(1e-4, 1, 1e4, 1e8)) {
+      kf <- linear_single_solve_test(2L, yy, rep(1 / m, m), x, rho, double(m - k))
+      expect_equal(kf, yy, tolerance = 1e-8)
+    }
+    # and agrees with a well-conditioned dense solve otherwise
+    D <- as.matrix(dspline::d_mat(k, x, tf_weighting = FALSE))
+    yy <- sin(x / 5)
+    cc <- rnorm(m - k)
+    ref <- solve(diag(m) / m + 1e-4 * crossprod(D), yy / m + 1e-4 * crossprod(D, cc))
+    kf <- linear_single_solve_test(2L, yy, rep(1 / m, m), x, 1e-4, cc)
+    expect_equal(kf, drop(ref), tolerance = 1e-8)
+  }
+})
