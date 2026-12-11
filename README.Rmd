@@ -24,7 +24,7 @@ The goal of trendfilter is to **solve** nonparametric regression.
 
 ## Installation
 
-You can install the development version of trendfilter from 
+You can install the development version of trendfilter from
 [GitHub](https://github.com/) with:
 
 ``` r
@@ -36,7 +36,7 @@ remotes::install_github("glmgen/trendfilter")
 
 This is a basic example which shows you how to solve a common problem:
 
-```{r example, dev='svg'}
+```{r example, dev='png'}
 library(trendfilter)
 library(ggplot2)
 x <- 1:100 / 101 * 2 * pi

@@ -1,4 +1,20 @@
 url: https://glmgen.github.io/trendfilter/
 template:
   bootstrap: 5
+  math-rendering: katex
+  bslib:
+    primary: "#0054AD"
+    danger: "#A6081A"
 
+reference:
+  - title: Trend filtering
+  - contents:
+    - trendfilter
+    - cv_trendfilter
+  - title: Methods
+  - contents:
+    - starts_with("plot")
+    - starts_with("predict")
+  - title: Optimization algorithm control constructors
+  - contents:
+    - ends_with("control_list")

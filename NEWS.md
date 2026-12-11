@@ -2,6 +2,7 @@
 
 * Initial CRAN submission.
 * add option to ues `sparse_cholesky` as a solver.
+* Add pkgdown site
 
 # trendfilter 0.0.2
 
@@ -9,5 +10,5 @@
   significantly
 - Move to x.x.x.9xxx version numbering.
 - Add News
-- `lambda` must be an argument to `cv_trendfilter()`. Otherwise, passing it 
+- `lambda` must be an argument to `cv_trendfilter()`. Otherwise, passing it
   optionally fails to forward it correctly through `...` in the CV fits.
