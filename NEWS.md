@@ -3,6 +3,8 @@
 * Initial CRAN submission.
 * add option to ues `sparse_cholesky` as a solver.
 * Add pkgdown site
+* Fix the default `lambda` sequence when some `weights` are zero: it
+  silently became all zeros (`get_lambda_max()` returned `NaN`).
 
 # trendfilter 0.0.2
 
