@@ -452,35 +452,25 @@ test_that("test linear solvers run with no errors for lambda sequences", {
 
 test_that("test marginal cases", {
   x <- 1:n1 / (n1 + 1) * 2 * pi
-  w0 <- rep(0, n1) # zero weights on all signals
-  expect_no_error(trendfilter(
-    y = rep(1, n1),
-    x,
-    weights = w0,
-    k = k1,
-    lambda = 10,
-    control = trendfilter_control_list(
-      admm_control = admm_control_list(linear_solver = "kalman_filter")
+  for (s in c("kalman_filter", "sparse_qr", "sparse_cholesky")) {
+    ctl <- trendfilter_control_list(
+      admm_control = admm_control_list(linear_solver = s)
     )
-  ))
-  expect_no_error(trendfilter(
-    y = rep(1, n1),
-    x,
-    weights = w0,
-    k = k1,
-    lambda = 10,
-    control = trendfilter_control_list(
-      admm_control = admm_control_list(linear_solver = "sparse_qr")
+    # zero weights on all signals: the solution is not unique
+    expect_error(
+      trendfilter(rep(1, n1), x, weights = rep(0, n1), k = k1, lambda = 10, control = ctl),
+      "positive weight"
     )
-  ))
-  expect_no_error(trendfilter(
-    y = rep(1, n1),
-    x,
-    weights = w0,
-    k = k1,
-    lambda = 10,
-    control = trendfilter_control_list(
-      admm_control = admm_control_list(linear_solver = "sparse_cholesky")
+    # exactly k + 1 positive weights is the minimum for a unique solution:
+    # the fit interpolates those points with a polynomial of degree k
+    w <- rep(0, n1)
+    w[c(1, 15, n1)] <- 1
+    fit <- trendfilter(x^2, x, weights = w, k = k1, lambda = 10, control = ctl)
+    expect_equal(fit$theta, x^2, tolerance = 1e-6)
+    w[15] <- 0
+    expect_error(
+      trendfilter(x^2, x, weights = w, k = k1, lambda = 10, control = ctl),
+      "positive weight"
     )
-  ))
+  }
 })
