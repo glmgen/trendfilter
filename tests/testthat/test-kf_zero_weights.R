@@ -80,3 +80,22 @@ test_that("Kalman filter is exact for polynomials with a large first gap", {
     expect_equal(kf, drop(ref), tolerance = 1e-8)
   }
 })
+
+test_that("Kalman filter is exact with many leading zero weights", {
+  # The exact diffuse initialization used to run through all leading zeros,
+  # and its covariances grew polynomially, losing precision (errors of order
+  # 1 after ~30 zeros with k = 4). Now they are skipped and back-filled.
+  m <- 60
+  # even and moderately uneven spacing (gaps between 0.6 and 1.4)
+  for (x in list(1:m, 1:m + 0.4 * sin(1:m))) {
+    for (k in 3:4) {
+      for (start in c(1, 21, 41)) {
+        ww <- rep(0, m)
+        ww[start + 0:(k - 1)] <- 1 / k
+        yy <- 1 + x / 10 - (x / 30)^2
+        kf <- linear_single_solve_test(2L, yy, ww, x, 1, double(m - k))
+        expect_equal(kf, yy, tolerance = 1e-8)
+      }
+    }
+  }
+})

@@ -20,6 +20,11 @@
   finished, giving wrong solutions. It now uses an orthogonal shift, which
   is equivalent because those steps carry no information. The Kalman
   filter is now the most accurate solver for ill-conditioned problems.
+* The Kalman filter solver now skips leading observations with zero weight
+  and fills them in afterwards (exactly, from the rows of the difference
+  matrix that involve them). Running the diffuse initialization through a
+  long leading run of zero weights lost precision, with errors of order 1
+  after about 30 zeros for `k = 3`.
 
 # trendfilter 0.0.2
 
