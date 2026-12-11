@@ -11,6 +11,10 @@ reference:
   - contents:
     - trendfilter
     - cv_trendfilter
+  - title: Bohlmann-Whittaker filtering
+  - contents:
+    - bwfilter
+    - bw_lambda_max
   - title: Methods
   - contents:
     - starts_with("plot")

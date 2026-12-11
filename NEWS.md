@@ -1,5 +1,12 @@
 # trendfilter (development version)
 
+* Add `bwfilter()` (and `bwfilter_control_list()`), which replaces the
+  \ell_1 penalty in `trendfilter()` with a squared \ell_2 penalty. Each
+  `lambda` requires a single banded linear solve, and the exact effective
+  degrees of freedom can be returned (`compute_dof = TRUE`). The default
+  `lambda` path starts at `Inf` (the polynomial fit, computed directly),
+  continues from `bw_lambda_max()`, and stops early once the fits nearly
+  interpolate, as in `glmnet`.
 * Initial CRAN submission.
 * add option to ues `sparse_cholesky` as a solver.
 * Add pkgdown site
