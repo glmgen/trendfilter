@@ -28,4 +28,4 @@ plot(out) +
   geom_point(data = data.frame(x = x, y = y), aes(x, y), color = "black")
 ```
 
-![](reference/figures/README-example-1.svg)
+![](reference/figures/README-example-1.png)

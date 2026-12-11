@@ -4,6 +4,7 @@
 
 - Initial CRAN submission.
 - add option to ues `sparse_cholesky` as a solver.
+- Add pkgdown site
 
 ## trendfilter 0.0.2
 
