@@ -36,6 +36,15 @@
 <ul><li>Initial CRAN submission.</li>
 <li>add option to ues <code>sparse_cholesky</code> as a solver.</li>
 <li>Add pkgdown site</li>
+<li>Fix the default <code>lambda</code> sequence when some <code>weights</code> are zero: it silently became all zeros (<code>get_lambda_max()</code> returned <code>NaN</code>).</li>
+<li>Fix <code>NaN</code> results from the Kalman filter solver when one of the first <code>k + 1</code> weights is zero: zero weights are now treated as missing observations.</li>
+<li>Fix the Kalman filter solver when a zero weight falls among the first <code>k + 1</code> observations (wrong transitions afterwards for unevenly spaced <code>x</code> or inside ADMM), and reset its smoother state between ADMM iterations, which made <code><a href="../reference/trendfilter.html">trendfilter()</a></code> disagree with the other solvers and converge slowly.</li>
+<li>Fix the Kalman filter’s diffuse initialization for unevenly spaced <code>x</code>. It applied the first row of the difference matrix <code>k</code> times; when that row’s last coefficient is small (for example, a large first gap in <code>x</code>), the diffuse variance fell below tolerance and the initialization never finished, giving wrong solutions. It now uses an orthogonal shift, which is equivalent because those steps carry no information. The Kalman filter is now the most accurate solver for ill-conditioned problems.</li>
+<li>The Kalman filter solver now skips leading observations with zero weight and fills them in afterwards (exactly, from the rows of the difference matrix that involve them). Running the diffuse initialization through a long leading run of zero weights lost precision, with errors of order 1 after about 30 zeros for <code>k = 3</code>.</li>
+<li>
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> interpolates between <code>lambda</code> values on their raw scale instead of normalizing them first, which lost precision when the <code>lambda</code> sequence spans more than about 16 orders of magnitude.</li>
+<li>
+<code><a href="../reference/trendfilter.html">trendfilter()</a></code> now requires at least <code>k + 1</code> observations with positive weight (the minimum for a unique solution). Previously, all-zero weights silently returned <code>NaN</code>s after running ADMM to its iteration limit.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.2" id="trendfilter-002">trendfilter 0.0.2<a class="anchor" aria-label="anchor" href="#trendfilter-002"></a></h2>

@@ -65,7 +65,9 @@ necessary.</p></dd>
 
 
 <dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
-<dd><p>vector of weights for the observations, defaults to <code>rep(1, n)</code>.
+<dd><p>vector of nonnegative weights for the observations, defaults
+to <code>rep(1, n)</code>. At least <code>k + 1</code> must be positive. Observations with zero
+weight do not affect the fit, but the estimate is still returned there.
 Note that internally, these are rescaled to sum to 1.</p></dd>
 
 

@@ -45,8 +45,10 @@ trendfilter(
 
 - weights:
 
-  vector of weights for the observations, defaults to `rep(1, n)`. Note
-  that internally, these are rescaled to sum to 1.
+  vector of nonnegative weights for the observations, defaults to
+  `rep(1, n)`. At least `k + 1` must be positive. Observations with zero
+  weight do not affect the fit, but the estimate is still returned
+  there. Note that internally, these are rescaled to sum to 1.
 
 - k:
 
