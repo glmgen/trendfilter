@@ -2,7 +2,7 @@ pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
 articles: {}
-last_built: 2026-12-11T00:02Z
+last_built: 2026-12-11T00:22Z
 urls:
   reference: https://glmgen.github.io/trendfilter/reference
   article: https://glmgen.github.io/trendfilter/articles
