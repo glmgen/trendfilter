@@ -5,6 +5,9 @@
 * Add pkgdown site
 * Fix the default `lambda` sequence when some `weights` are zero: it
   silently became all zeros (`get_lambda_max()` returned `NaN`).
+* Fix `NaN` results from the Kalman filter solver when one of the first
+  `k + 1` weights is zero: zero weights are now treated as missing
+  observations.
 
 # trendfilter 0.0.2
 

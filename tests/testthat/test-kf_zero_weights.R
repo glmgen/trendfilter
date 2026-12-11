@@ -13,3 +13,11 @@ test_that("default lambda sequence is valid with zero weights", {
   lam0 <- trendfilter(y_zw, weights = w0_zw, nlambda = 2L, control = short_admm)$lambda
   expect_true(all(is.finite(lam0) & lam0 > 0))
 })
+
+test_that("Kalman filter handles zero weights in the diffuse initialization", {
+  w0 <- rep(1, n_zw)
+  w0[1:2] <- 0
+  # the NaNs appeared in the first linear solve, so a few iterations suffice
+  fit <- trendfilter(y_zw, weights = w0, k = 2, lambda = c(1, .1), control = short_admm)
+  expect_false(anyNA(fit$theta))
+})
