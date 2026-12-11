@@ -1,0 +1,97 @@
+---
+title: "Accuracy of the linear solvers"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Accuracy of the linear solvers}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+```{r setup}
+library(trendfilter)
+```
+
+Both `trendfilter()` and `bwfilter()` repeatedly solve banded linear systems
+of the form
+$$
+(W + \rho D^\top D)\, \theta = W y,
+$$
+where $D = \mathbb{D}_n^{(k+1)}$ is the discrete derivative matrix. Three
+solvers are available through `linear_solver` in the control lists:
+the Kalman filter/smoother (the default), sparse QR, and sparse Cholesky.
+
+For large $\rho$, large $k$, or unevenly spaced `x`, the condition number of
+$W + \rho D^\top D$ can be enormous. This vignette shows how each solver copes.
+
+## A signal with a known solution
+
+Polynomials of degree $k$ are in the null space of $D$, so if $y$ is such a
+polynomial, then $\theta = y$ solves the system exactly, for **every**
+$\lambda$, however badly conditioned the system is. That makes the error of
+each solver easy to measure: it is just $\max_i |\hat\theta_i - y_i|$.
+
+We use unevenly spaced design points and fit `bwfilter()` at a single
+`lambda`, recording the error for each solver alongside the condition number
+of the system (computed on the internal scale, where `x` spans `n` and the
+weights sum to 1).
+
+```{r accuracy}
+set.seed(12345)
+n <- 50
+x <- sort(runif(n, 0, 10))
+xsc <- (x - min(x)) / diff(range(x)) * n # bwfilter()'s internal scale
+solvers <- c("kalman_filter", "sparse_qr", "sparse_cholesky")
+
+res <- expand.grid(lambda = 10^c(-4, 0, 4, 8), k = 2:4)
+res$kappa <- NA
+for (s in solvers) res[[s]] <- NA
+for (i in seq_len(nrow(res))) {
+  k <- res$k[i]
+  lam <- res$lambda[i]
+  y <- drop(poly(x, k) %*% rnorm(k)) + 1 # degree-k polynomial
+  for (s in solvers) {
+    fit <- bwfilter(
+      y, x, k = k, lambda = lam,
+      control = bwfilter_control_list(linear_solver = s)
+    )
+    res[[s]][i] <- max(abs(fit$theta - y))
+  }
+  D <- as.matrix(dspline::d_mat(k + 1, xsc, tf_weighting = TRUE))
+  res$kappa[i] <- kappa(diag(n) / n + 2 * lam * crossprod(D), exact = TRUE)
+}
+```
+
+```{r table, echo = FALSE}
+tab <- res[, c("k", "lambda", "kappa", solvers)]
+sci <- function(v) formatC(v, format = "e", digits = 1)
+tab[-1] <- lapply(tab[-1], sci)
+knitr::kable(
+  tab,
+  align = "r",
+  col.names = c("k", "lambda", "condition number", "Kalman filter",
+                "sparse QR", "sparse Cholesky"),
+  caption = "Maximum error of each solver; the exact solution is y."
+)
+```
+
+The errors of sparse QR and sparse Cholesky grow roughly like the condition
+number times machine precision ($\approx 2 \times 10^{-16}$), as expected for
+a direct solve, and for the largest values they lose all accuracy. The
+Kalman filter works with the state-space form of the problem and never forms
+$D^\top D$, so it stays accurate (to about $10^{-10}$ or better) throughout.
+
+## Consequences
+
+* The Kalman filter is the default, and is the best choice when the system
+  is badly conditioned.
+* For this reason, the default `lambda_max` in `bwfilter()` (see
+  `bw_lambda_max()`) keeps the condition number below about $10^{12}$ when
+  sparse QR or Cholesky is used, but allows about $10^{16}$ for the Kalman
+  filter. A `lambda = Inf` fit (the polynomial itself) is computed directly
+  and never requires a solve.
+* For moderately conditioned problems (here, $\lambda \le 1$ for small $k$)
+  all three solvers agree to many digits, so any of them is fine.

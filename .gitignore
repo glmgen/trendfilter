@@ -8,3 +8,6 @@ src/*.dll
 .vscode
 *.DS_Store
 docs
+inst/doc
+doc
+Meta

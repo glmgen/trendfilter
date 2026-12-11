@@ -7,6 +7,7 @@
   `lambda` path starts at `Inf` (the polynomial fit, computed directly),
   continues from `bw_lambda_max()`, and stops early once the fits nearly
   interpolate, as in `glmnet`.
+* Add a vignette comparing the accuracy of the linear solvers.
 * Initial CRAN submission.
 * add option to ues `sparse_cholesky` as a solver.
 * Add pkgdown site
