@@ -8,8 +8,7 @@ cv_trendfilter(
   y,
   x = seq_along(y),
   weights = rep(1, n),
-  k = 3L,
-  error_measure = c("deviance", "mse", "mae"),
+  k = 2L,
   nfolds = 5L,
   lambda = NULL,
   ...
@@ -30,9 +29,6 @@ Note that internally, these are rescaled to sum to 1.}
 \item{k}{Integer. Degree of the piecewise polynomial curve to be
 estimated. For example, \code{k = 0} corresponds to a piecewise constant
 curve.}
-
-\item{error_measure}{Metric used to calculate cross validation scores. May
-be \code{mse}, \code{mae}, or \code{deviance}.}
 
 \item{nfolds}{Integer. The number of folds to use. For leave-vth-out cross
 validation, every vth \code{y} value and its corresponding position (and weight)

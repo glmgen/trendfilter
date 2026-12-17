@@ -8,9 +8,7 @@ trendfilter(
   y,
   x = seq_along(y),
   weights = rep(1, n),
-  k = 3L,
-  family = c("gaussian", "logistic", "poisson"),
-  method = c("admm", "pdip", "hybrid"),
+  k = 2L,
   lambda = NULL,
   nlambda = 50L,
   lambda_max = NULL,
@@ -34,22 +32,6 @@ Note that internally, these are rescaled to sum to 1.}
 \item{k}{Integer. Degree of the piecewise polynomial curve to be
 estimated. For example, \code{k = 0} corresponds to a piecewise constant
 curve.}
-
-\item{family}{Character or function. Specifies the loss function
-to use. Valid options are:
-\itemize{
-\item \code{"gaussian"} - least squares loss (the default),
-\item \code{"binomial"} - logistic loss (classification),
-\item \code{"poisson"}  - Poisson loss for count data
-}
-
-For any other type, a valid \code{\link[stats:family]{stats::family()}} object may be passed. Note
-that these will generally be much slower to estimate than the built-in
-options passed as strings. So for example, \code{family = "gaussian"} and
-\code{family = gaussian()} will produce the same results, but the first
-will be much faster.character.}
-
-\item{method}{Character. Specifies the estimation algorithm to use.}
 
 \item{lambda}{Vector. A user supplied sequence of tuning parameters which
 determines the balance between data fidelity and smoothness of the

@@ -24,18 +24,17 @@
 #' @param k Integer. Degree of the piecewise polynomial curve to be
 #'   estimated. For example, `k = 0` corresponds to a piecewise constant
 #'   curve.
-#' @param family Character or function. Specifies the loss function
-#'   to use. Valid options are:
-#'   * `"gaussian"` - least squares loss (the default),
-#'   * `"binomial"` - logistic loss (classification),
-#'   * `"poisson"`  - Poisson loss for count data
-#'
-#'   For any other type, a valid [stats::family()] object may be passed. Note
-#'   that these will generally be much slower to estimate than the built-in
-#'   options passed as strings. So for example, `family = "gaussian"` and
-#'   `family = gaussian()` will produce the same results, but the first
-#'   will be much faster.character.
-#' @param method Character. Specifies the estimation algorithm to use.
+# @param family [REMOVED] Character or function. Specifies the loss function
+#   to use. Valid options are:
+#   * `"gaussian"` - least squares loss (the default),
+#   * `"binomial"` - logistic loss (classification),
+#   * `"poisson"`  - Poisson loss for count data
+#
+#   For any other type, a valid [stats::family()] object may be passed. Note
+#   that these will generally be much slower to estimate than the built-in
+#   options passed as strings. So for example, `family = "gaussian"` and
+#   `family = gaussian()` will produce the same results, but the first
+#   will be much faster.character.
 #' @param nlambda Integer. Number of lambda values to use in the sequence.
 #' @param lambda Vector. A user supplied sequence of tuning parameters which
 #'   determines the balance between data fidelity and smoothness of the
@@ -92,9 +91,7 @@ trendfilter <- function(
   y,
   x = seq_along(y),
   weights = rep(1, n),
-  k = 3L,
-  family = c("gaussian", "logistic", "poisson"),
-  method = c("admm", "pdip", "hybrid"),
+  k = 2L,
   lambda = NULL,
   nlambda = 50L,
   lambda_max = NULL,
@@ -102,14 +99,6 @@ trendfilter <- function(
   lambda_min_ratio = 1e-5,
   control = trendfilter_control_list()
 ) {
-  family <- arg_match(family)
-  if (family != "gaussian") {
-    cli_abort("Data family {.val {family}} is not yet implemented.")
-  }
-  method <- arg_match(method)
-  if (method != "admm") {
-    cli_abort("Estimation algorithm {.val {method}} is not yet implemented.")
-  }
   n <- length(y)
   assert_numeric(y, finite = TRUE)
   assert_numeric(x, finite = TRUE, len = n)

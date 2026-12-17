@@ -1,8 +1,6 @@
 #' Leave-vth-out cross validation for trendfilter
 #'
 #' @inheritParams trendfilter
-#' @param error_measure Metric used to calculate cross validation scores. May
-#'   be `mse`, `mae`, or `deviance`.
 #' @param nfolds Integer. The number of folds to use. For leave-vth-out cross
 #'   validation, every vth `y` value and its corresponding position (and weight)
 #'   are placed into the same fold. The first and last observations are not
@@ -32,14 +30,14 @@
 #' y <- sin(x) + .2 * rnorm(100)
 #' cv <- cv_trendfilter(y, x)
 cv_trendfilter <- function(
-    y,
-    x = seq_along(y),
-    weights = rep(1, n),
-    k = 3L,
-    error_measure = c("deviance", "mse", "mae"),
-    nfolds = 5L,
-    lambda = NULL,
-    ...) {
+  y,
+  x = seq_along(y),
+  weights = rep(1, n),
+  k = 2L,
+  nfolds = 5L,
+  lambda = NULL,
+  ...
+) {
   n <- length(y)
   min_n_train <- (n - 2) %/% nfolds * (nfolds - 1)
   assert_numeric(y, finite = TRUE)
@@ -47,7 +45,6 @@ cv_trendfilter <- function(
   assert_numeric(weights, lower = 0, finite = TRUE, len = n)
   # need k+1 =< n_train forall folds
   assert_integerish(k, lower = 0L, upper = min_n_train - 1L, len = 1L)
-  error_measure <- arg_match(error_measure)
   assert_integerish(nfolds, lower = 2L, len = 1L, upper = n - 2L) # 2 for endpoints
   assert_numeric(lambda, finite = TRUE, lower = 0, null.ok = TRUE)
 
@@ -58,8 +55,9 @@ cv_trendfilter <- function(
   foldid <- c(0, middle_fold, 0)
   cvall <- matrix(NA, nfolds, length(lambda))
 
-  error_measure <- match.arg(error_measure)
-  err_fun <- switch(error_measure,
+  error_measure <- "mse"
+  err_fun <- switch(
+    error_measure,
     mse = function(y, m) (y - m)^2,
     mae = function(y, m) abs(y - m),
     deviance = function(y, m) (y - m)^2
@@ -92,7 +90,6 @@ cv_trendfilter <- function(
   index <- apply(cvall, 2, function(x) any(is.na(x)))
   cvall <- cvall[, !index]
   lambda <- lambda[!index]
-
 
   ### Calculate CV summary
   cv_scores <- colMeans(cvall)
