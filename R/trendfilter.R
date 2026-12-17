@@ -172,7 +172,7 @@ trendfilter <- function(
   }
 
   linear_solver_int <- match(
-    control$admm_control$linear_solver,
+    control$linear_solver,
     c("sparse_qr", "kalman_filter", "sparse_cholesky")
   )
   out <- admm_lambda_seq(
@@ -185,11 +185,11 @@ trendfilter <- function(
     lambda_max,
     lambda_min,
     lambda_min_ratio,
-    control$admm_control$max_iter,
-    control$admm_control$rho_scale,
-    control$admm_control$tolerance,
+    control$max_iter,
+    control$rho_scale,
+    control$tolerance,
     if (k == 1L) 0L else linear_solver_int,
-    control$admm_control$space_tolerance_ratio
+    control$space_tolerance_ratio
   )
 
   alpha <- NULL
