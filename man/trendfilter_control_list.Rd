@@ -5,30 +5,40 @@
 \title{Trendfilter control list}
 \usage{
 trendfilter_control_list(
-  obj_tol = 1e-06,
-  x_cond = 1e+11,
-  admm_control = admm_control_list(),
+  max_iter = 10000,
+  rho_scale = 1,
+  tolerance = 1e-04,
+  linear_solver = c("kalman_filter", "sparse_qr", "sparse_cholesky"),
+  space_tolerance_ratio = sqrt(.Machine$double.eps),
   ...
 )
 }
 \arguments{
-\item{obj_tol}{Double. The convergence tolerance for the objective function.}
+\item{max_iter}{Integer. Maximum number of iterations per \code{lambda} value.}
 
-\item{x_cond}{Double. The conditioning of the \code{x} values}
+\item{rho_scale}{Double. The ratio of \code{lambda} divided by the augmented
+Lagrangian penalty parameter \eqn{\rho}.}
 
-\item{admm_control}{An object of class \code{admm_control} used to control
-as created by \code{\link[=admm_control_list]{admm_control_list()}}}
+\item{tolerance}{Double. The convergence tolerance for the ADMM algorithm.}
+
+\item{linear_solver}{Integer. Solver for the linear system in ADMM when
+k > 1: \code{kalman_filter} for Kalman filter, \code{sparse_qr} for sparse QR
+decomposition, or \code{sparse_cholesky} for Cholesky.}
+
+\item{space_tolerance_ratio}{Double. The tolerance ratio of to detect that
+the signal is equally spaced.}
 
 \item{...}{not used}
 }
 \value{
-An object of class \code{trendfilter_control}
+an object of class \code{trendfilter_control}
 }
 \description{
 These arguments are used to handle the internals of \code{\link[=trendfilter]{trendfilter()}}
+and the ADMM optimizer.
 }
 \examples{
 trendfilter_control_list()
-trendfilter_control_list(obj_tol = 1e-12)
-trendfilter_control_list(admm_control = admm_control_list(tolerance = 1e-5))
+trendfilter_control_list(max_iter = 10L)
+trendfilter_control_list(tolerance = 1e-8)
 }

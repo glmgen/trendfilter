@@ -58,7 +58,7 @@ trendfilter_control_list <- function(
 }
 
 #' @export
-#' @method print admm_control
+#' @method print trendfilter_control
 print.trendfilter_control <- function(x, ...) {
   rlang::check_dots_empty()
   cli::cli_h2("A `trendfilter()` configuration")

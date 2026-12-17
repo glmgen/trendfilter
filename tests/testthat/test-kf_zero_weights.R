@@ -5,12 +5,15 @@ w_zw <- rpois(n_zw, 4) + 1
 w0_zw <- w_zw
 w0_zw[c(1, 3, 20, n_zw)] <- 0
 # only the lambda sequence or the first solves matter in some checks below
-short_admm <- trendfilter_control_list(
-  admm_control = admm_control_list(max_iter = 10L)
-)
+short_admm <- trendfilter_control_list(max_iter = 10L)
 
 test_that("default lambda sequence is valid with zero weights", {
-  lam0 <- trendfilter(y_zw, weights = w0_zw, nlambda = 2L, control = short_admm)$lambda
+  lam0 <- trendfilter(
+    y_zw,
+    weights = w0_zw,
+    nlambda = 2L,
+    control = short_admm
+  )$lambda
   expect_true(all(is.finite(lam0) & lam0 > 0))
 })
 
@@ -18,7 +21,13 @@ test_that("Kalman filter handles zero weights in the diffuse initialization", {
   w0 <- rep(1, n_zw)
   w0[1:2] <- 0
   # the NaNs appeared in the first linear solve, so a few iterations suffice
-  fit <- trendfilter(y_zw, weights = w0, k = 2, lambda = c(1, .1), control = short_admm)
+  fit <- trendfilter(
+    y_zw,
+    weights = w0,
+    k = 2,
+    lambda = c(1, .1),
+    control = short_admm
+  )
   expect_false(anyNA(fit$theta))
 })
 
@@ -35,7 +44,10 @@ test_that("Kalman filter solves the ADMM system exactly with zero weights", {
         ww <- runif(m, .5, 2)
         ww[z] <- 0
         cc <- rnorm(m - k)
-        ref <- solve(diag(ww) + 3 * crossprod(D), ww * yy + 3 * crossprod(D, cc))
+        ref <- solve(
+          diag(ww) + 3 * crossprod(D),
+          ww * yy + 3 * crossprod(D, cc)
+        )
         kf <- linear_single_solve_test(2L, yy, ww, x, 3, cc)
         expect_equal(kf, drop(ref), tolerance = 1e-8)
       }
@@ -45,13 +57,23 @@ test_that("Kalman filter solves the ADMM system exactly with zero weights", {
 
 test_that("ADMM with the Kalman filter matches sparse QR (repeated solves)", {
   ctl <- function(s) {
-    trendfilter_control_list(
-      admm_control = admm_control_list(linear_solver = s, tolerance = 1e-10)
-    )
+    trendfilter_control_list(linear_solver = s, tolerance = 1e-10)
   }
   for (ww in list(w_zw, w0_zw)) {
-    f_kf <- trendfilter(y_zw, weights = ww, k = 2, nlambda = 10, control = ctl("kalman_filter"))
-    f_qr <- trendfilter(y_zw, weights = ww, k = 2, nlambda = 10, control = ctl("sparse_qr"))
+    f_kf <- trendfilter(
+      y_zw,
+      weights = ww,
+      k = 2,
+      nlambda = 10,
+      control = ctl("kalman_filter")
+    )
+    f_qr <- trendfilter(
+      y_zw,
+      weights = ww,
+      k = 2,
+      nlambda = 10,
+      control = ctl("sparse_qr")
+    )
     expect_equal(f_kf$theta, f_qr$theta, tolerance = 1e-8)
     expect_true(all(f_kf$iters < 1e4))
   }
@@ -68,14 +90,24 @@ test_that("Kalman filter is exact for polynomials with a large first gap", {
   for (k in 3:5) {
     yy <- drop(poly(x, k - 1) %*% seq_len(k - 1)) + 1
     for (rho in c(1e-4, 1, 1e4, 1e8)) {
-      kf <- linear_single_solve_test(2L, yy, rep(1 / m, m), x, rho, double(m - k))
+      kf <- linear_single_solve_test(
+        2L,
+        yy,
+        rep(1 / m, m),
+        x,
+        rho,
+        double(m - k)
+      )
       expect_equal(kf, yy, tolerance = 1e-8)
     }
     # and agrees with a well-conditioned dense solve otherwise
     D <- as.matrix(dspline::d_mat(k, x, tf_weighting = FALSE))
     yy <- sin(x / 5)
     cc <- rnorm(m - k)
-    ref <- solve(diag(m) / m + 1e-4 * crossprod(D), yy / m + 1e-4 * crossprod(D, cc))
+    ref <- solve(
+      diag(m) / m + 1e-4 * crossprod(D),
+      yy / m + 1e-4 * crossprod(D, cc)
+    )
     kf <- linear_single_solve_test(2L, yy, rep(1 / m, m), x, 1e-4, cc)
     expect_equal(kf, drop(ref), tolerance = 1e-8)
   }

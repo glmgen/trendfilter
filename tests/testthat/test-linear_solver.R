@@ -305,9 +305,7 @@ test_that("test linear solvers yield same estimates for single lambda", {
     weights = weig1,
     k = k1,
     lambda = lam,
-    control = trendfilter_control_list(
-      admm_control = admm_control_list(linear_solver = "kalman_filter")
-    )
+    control = trendfilter_control_list(linear_solver = "kalman_filter")
   )
   mod_sparse_qr <- trendfilter(
     y1,
@@ -315,9 +313,7 @@ test_that("test linear solvers yield same estimates for single lambda", {
     weights = weig1,
     k = k1,
     lambda = lam,
-    control = trendfilter_control_list(
-      admm_control = admm_control_list(linear_solver = "sparse_qr")
-    )
+    control = trendfilter_control_list(linear_solver = "sparse_qr")
   )
   mod_cholesky <- trendfilter(
     y1,
@@ -325,9 +321,7 @@ test_that("test linear solvers yield same estimates for single lambda", {
     weights = weig1,
     k = k1,
     lambda = lam,
-    control = trendfilter_control_list(
-      admm_control = admm_control_list(linear_solver = "sparse_cholesky")
-    )
+    control = trendfilter_control_list(linear_solver = "sparse_cholesky")
   )
   expect_equal(mod_kf$theta, mod_sparse_qr$theta)
   expect_equal(mod_kf$theta, mod_cholesky$theta)
@@ -338,9 +332,7 @@ test_that("test linear solvers yield same estimates for single lambda", {
     weights = weig2,
     k = k2,
     lambda = lam,
-    control = trendfilter_control_list(
-      admm_control = admm_control_list(linear_solver = "kalman_filter")
-    )
+    control = trendfilter_control_list(linear_solver = "kalman_filter")
   )
   mod_sparse_qr <- trendfilter(
     y2,
@@ -348,9 +340,7 @@ test_that("test linear solvers yield same estimates for single lambda", {
     weights = weig2,
     lambda = lam,
     k = k2,
-    control = trendfilter_control_list(
-      admm_control = admm_control_list(linear_solver = "sparse_qr")
-    )
+    control = trendfilter_control_list(linear_solver = "sparse_qr")
   )
   mod_cholesky <- trendfilter(
     y2,
@@ -358,9 +348,7 @@ test_that("test linear solvers yield same estimates for single lambda", {
     weights = weig2,
     lambda = lam,
     k = k2,
-    control = trendfilter_control_list(
-      admm_control = admm_control_list(linear_solver = "sparse_cholesky")
-    )
+    control = trendfilter_control_list(linear_solver = "sparse_cholesky")
   )
   expect_equal(mod_kf$theta, mod_sparse_qr$theta)
   expect_equal(mod_kf$theta, mod_cholesky$theta)
@@ -376,9 +364,7 @@ test_that("test linear solvers run with no errors for lambda sequences", {
       weights = weig1,
       k = k1,
       nlambda = nlam,
-      control = trendfilter_control_list(
-        admm_control = admm_control_list(linear_solver = "kalman_filter")
-      )
+      control = trendfilter_control_list(linear_solver = "kalman_filter")
     )
   )
   expect_no_error(
@@ -388,9 +374,7 @@ test_that("test linear solvers run with no errors for lambda sequences", {
       weights = weig1,
       k = k1,
       nlambda = nlam,
-      control = trendfilter_control_list(
-        admm_control = admm_control_list(linear_solver = "sparse_qr")
-      )
+      control = trendfilter_control_list(linear_solver = "sparse_qr")
     )
   )
   expect_no_error(
@@ -400,9 +384,7 @@ test_that("test linear solvers run with no errors for lambda sequences", {
       weights = weig1,
       k = k1,
       nlambda = nlam,
-      control = trendfilter_control_list(
-        admm_control = admm_control_list(linear_solver = "sparse_cholesky")
-      )
+      control = trendfilter_control_list(linear_solver = "sparse_cholesky")
     )
   )
   # equal estimates from the first model
@@ -417,9 +399,7 @@ test_that("test linear solvers run with no errors for lambda sequences", {
       weights = weig2,
       k = k2,
       nlambda = 2,
-      control = trendfilter_control_list(
-        admm_control = admm_control_list(linear_solver = "kalman_filter")
-      )
+      control = trendfilter_control_list(linear_solver = "kalman_filter")
     )
   )
   expect_no_error(
@@ -429,9 +409,7 @@ test_that("test linear solvers run with no errors for lambda sequences", {
       weights = weig2,
       k = k2,
       nlambda = 2,
-      control = trendfilter_control_list(
-        admm_control = admm_control_list(linear_solver = "sparse_qr")
-      )
+      control = trendfilter_control_list(linear_solver = "sparse_qr")
     )
   )
   expect_no_error(
@@ -441,9 +419,7 @@ test_that("test linear solvers run with no errors for lambda sequences", {
       weights = weig2,
       k = k2,
       nlambda = 2,
-      control = trendfilter_control_list(
-        admm_control = admm_control_list(linear_solver = "sparse_cholesky")
-      )
+      control = trendfilter_control_list(linear_solver = "sparse_cholesky")
     )
   )
   expect_equal(mod_kf$theta[, 1], mod_sparse_qr$theta[, 1])
@@ -453,12 +429,17 @@ test_that("test linear solvers run with no errors for lambda sequences", {
 test_that("test marginal cases", {
   x <- 1:n1 / (n1 + 1) * 2 * pi
   for (s in c("kalman_filter", "sparse_qr", "sparse_cholesky")) {
-    ctl <- trendfilter_control_list(
-      admm_control = admm_control_list(linear_solver = s)
-    )
+    ctl <- trendfilter_control_list(linear_solver = s)
     # zero weights on all signals: the solution is not unique
     expect_error(
-      trendfilter(rep(1, n1), x, weights = rep(0, n1), k = k1, lambda = 10, control = ctl),
+      trendfilter(
+        rep(1, n1),
+        x,
+        weights = rep(0, n1),
+        k = k1,
+        lambda = 10,
+        control = ctl
+      ),
       "positive weight"
     )
     # exactly k + 1 positive weights is the minimum for a unique solution:
