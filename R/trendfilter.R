@@ -54,9 +54,6 @@
 #'   A very small value will lead to the solution `theta = y` (for the Gaussian
 #'   loss). This argument has no effect if there is a user-defined `lambda`
 #'   sequence.
-#' @param standardize If `TRUE` (the default), `y` will be centered and scaled
-#'   by its mean and standard deviation (and the operation inverted for `theta`
-#'   internally). This can significantly speed convergence of the algorithm.
 #' @param control A list of control parameters for the estimation algorithm.
 #'   See the constructor [trendfilter_control_list()].
 #'
@@ -103,7 +100,6 @@ trendfilter <- function(
   lambda_max = NULL,
   lambda_min = NULL,
   lambda_min_ratio = 1e-5,
-  standardize = TRUE,
   control = trendfilter_control_list()
 ) {
   family <- arg_match(family)
@@ -163,13 +159,12 @@ trendfilter <- function(
 
   wsc <- weights / sum(weights)
   xsc <- (x - min(x)) / diff(range(x)) * n
-  ym <- 0
-  ys <- 1
-  if (standardize) {
-    ym <- mean(y)
-    ys <- stats::sd(y)
-    y <- (y - ym) / ys
+  ym <- mean(y)
+  ys <- stats::sd(y)
+  if (ys < sqrt(.Machine$double.eps)) {
+    ys <- 1
   }
+  y <- (y - ym) / ys
 
   linear_solver_int <- match(
     control$linear_solver,
