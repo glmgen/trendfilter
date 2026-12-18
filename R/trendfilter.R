@@ -13,12 +13,12 @@
 #' default), \eqn{\lambda} controls the balance between the fit to the data and the
 #' amount of smoothness, and \eqn{\mathbb{D}_n^{(k+1)}} is the \eqn{(k+1)}-th order
 #' discrete derivative matrix (a function of \eqn{x}).
-#'
-#' For numerical stability, `x` and `y` are standardized internally, but
-#' `lambda` (whether supplied or returned) always refers to the problem above,
-#' on the scale of the original `x` and `y`. So, multiplying `y` by \eqn{a > 0}
-#' multiplies the default `lambda` sequence by \eqn{a}, while multiplying `x`
-#' by \eqn{a > 0} multiplies it by \eqn{a^k}.
+#
+# For numerical stability, `x` and `y` are standardized internally, but
+# `lambda` (whether supplied or returned) always refers to the problem above,
+# on the scale of the original `x` and `y`. So, multiplying `y` by \eqn{a > 0}
+# multiplies the default `lambda` sequence by \eqn{a}, while multiplying `x`
+# by \eqn{a > 0} multiplies it by \eqn{a^k}.
 #'
 #' @param y vector of observations of length `n`
 #' @param x vector of positions at which the `y` have been observed, defaults
