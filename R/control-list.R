@@ -10,8 +10,8 @@
 #' @param linear_solver Integer. Solver for the linear system in ADMM when
 #'   k > 1: `kalman_filter` for Kalman filter, `sparse_qr` for sparse QR
 #'   decomposition, or `sparse_cholesky` for Cholesky.
-#' @param space_tolerance_ratio Double. The tolerance ratio of to detect that
-#'   the signal is equally spaced.
+#' @param space_tolerance_ratio Double. A tolerance ratio of to detect if
+#'   `x` is equally spaced.
 #' @param ... not used
 #'
 #' @return an object of class `trendfilter_control`

@@ -146,10 +146,13 @@ Rcpp::List admm_lambda_seq(
   int n = x.size();
 
 
-  if (lambda_max < -tol) {
-    lambda_max = get_lambda_max(x, y, weights, k);
+  // A supplied `lambda` is used as is, otherwise it is all zeros on entry.
+  if (!(lambda.maxCoeff() > 0)) {
+    if (lambda_max < -tol) {
+      lambda_max = get_lambda_max(x, y, weights, k);
+    }
+    get_lambda_seq(lambda, lambda_max, lambda_min, lambda_min_ratio, nlambda);
   }
-  get_lambda_seq(lambda, lambda_max, lambda_min, lambda_min_ratio, nlambda);
 
 
   Eigen::MatrixXd theta(n, nlambda);

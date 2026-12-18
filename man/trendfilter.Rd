@@ -42,7 +42,8 @@ estimate, and \code{lambda_min_ratio}. Supplying a value of \code{lambda} overri
 this behaviour. It is likely better to supply a
 decreasing sequence of \code{lambda} values than a single (small) value. If
 supplied, the user-defined \code{lambda} sequence is automatically sorted in
-decreasing order.}
+decreasing order. All values of \code{lambda} are on the scale of the original
+\code{x} and \code{y}, see the Description.}
 
 \item{nlambda}{Integer. Number of lambda values to use in the sequence.}
 
@@ -67,11 +68,14 @@ An object with S3 class \code{trendfilter}. Among the list components:
 \item \code{weights} the vector of observation weights
 \item \code{theta} the estimated curve evaluated at \code{x}. This is a matrix with
 each column corresponding to one value of \code{lambda}.
-\item \code{lambda} the values of \code{lambda} actually used in the algorithm.
+\item \code{alpha} the estimated \code{k}th discrete derivatives of \code{theta}, with each
+column corresponding to one value of \code{lambda} (\code{NULL} if \code{k = 0}).
+\item \code{lambda} the values of \code{lambda}, on the scale of the original \code{x} and \code{y}.
 \item \code{korder} degree of the estimated piecewise polynomial curve.
 \item \code{dof} the estimated degrees of freedom of the solution
 \item \code{iters} the required number of iterations for each value of \code{lambda}.
-\item \code{objective} the value of the objective function for each value of \code{lambda}.
+\item \code{objective} the value of the objective function for each value of \code{lambda},
+on the scale of the original \code{x} and \code{y}.
 }
 }
 \description{
@@ -80,10 +84,11 @@ estimates the regression function \eqn{\theta(x) = E[Y\ |\ X = x]} by
 by minimizing the smoothness-penalized negative log-likelihood
 of the form:
 
-\deqn{\hat{\theta} = \arg\min_{\theta} \frac{1}{n} \sum_{i=1}^n (y_i -
+\deqn{\hat{\theta} = \arg\min_{\theta} \frac{1}{2} \sum_{i=1}^n w_i (y_i -
   \theta_i)^2 + \lambda\Vert \mathbb{D}_n^{(k+1)}\theta\Vert_1, }
 
-where \eqn{\lambda} controls the balance between the fit to the data and the
+where the weights \eqn{w_i} are rescaled to sum to 1 (so \eqn{w_i = 1/n} by
+default), \eqn{\lambda} controls the balance between the fit to the data and the
 amount of smoothness, and \eqn{\mathbb{D}_n^{(k+1)}} is the \eqn{(k+1)}-th order
 discrete derivative matrix (a function of \eqn{x}).
 }

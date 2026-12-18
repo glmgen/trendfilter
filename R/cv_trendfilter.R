@@ -22,7 +22,7 @@
 #' * `lambda_min` lambda which achieved the optimal cross validation score
 #' * `lambda_1se` lambda that gives the optimal cross validation score
 #' within one standard error.
-#' * `lambda` the value of `lambda` used in the algorithm.
+#' * `lambda` the values of `lambda`, on the scale of the original `x` and `y`.
 #' @export
 #'
 #' @examples
@@ -63,6 +63,8 @@ cv_trendfilter <- function(
     deviance = function(y, m) (y - m)^2
   )
 
+  # Each fold standardizes its own training data, but `lambda` is on the
+  # original scale, so every fold solves the same problem at a given `lambda`.
   for (f in 1:nfolds) {
     train_idx <- foldid != f
     test_idx <- !train_idx

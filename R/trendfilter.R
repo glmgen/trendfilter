@@ -6,12 +6,19 @@
 #' by minimizing the smoothness-penalized negative log-likelihood
 #' of the form:
 #'
-#' \deqn{\hat{\theta} = \arg\min_{\theta} \frac{1}{n} \sum_{i=1}^n (y_i -
+#' \deqn{\hat{\theta} = \arg\min_{\theta} \frac{1}{2} \sum_{i=1}^n w_i (y_i -
 #'   \theta_i)^2 + \lambda\Vert \mathbb{D}_n^{(k+1)}\theta\Vert_1, }
 #'
-#' where \eqn{\lambda} controls the balance between the fit to the data and the
+#' where the weights \eqn{w_i} are rescaled to sum to 1 (so \eqn{w_i = 1/n} by
+#' default), \eqn{\lambda} controls the balance between the fit to the data and the
 #' amount of smoothness, and \eqn{\mathbb{D}_n^{(k+1)}} is the \eqn{(k+1)}-th order
 #' discrete derivative matrix (a function of \eqn{x}).
+#'
+#' For numerical stability, `x` and `y` are standardized internally, but
+#' `lambda` (whether supplied or returned) always refers to the problem above,
+#' on the scale of the original `x` and `y`. So, multiplying `y` by \eqn{a > 0}
+#' multiplies the default `lambda` sequence by \eqn{a}, while multiplying `x`
+#' by \eqn{a > 0} multiplies it by \eqn{a^k}.
 #'
 #' @param y vector of observations of length `n`
 #' @param x vector of positions at which the `y` have been observed, defaults
@@ -45,7 +52,8 @@
 #'   this behaviour. It is likely better to supply a
 #'   decreasing sequence of `lambda` values than a single (small) value. If
 #'   supplied, the user-defined `lambda` sequence is automatically sorted in
-#'   decreasing order.
+#'   decreasing order. All values of `lambda` are on the scale of the original
+#'   `x` and `y`, see the Description.
 #' @param lambda_max Optional value for the largest `lambda` to use.
 #' @param lambda_min Optional value for the smallest `lambda` to use (> 0).
 #' @param lambda_min_ratio If neither `lambda` nor `lambda_min` is specified,
@@ -62,11 +70,14 @@
 #' * `weights` the vector of observation weights
 #' * `theta` the estimated curve evaluated at `x`. This is a matrix with
 #'     each column corresponding to one value of `lambda`.
-#' * `lambda` the values of `lambda` actually used in the algorithm.
+#' * `alpha` the estimated `k`th discrete derivatives of `theta`, with each
+#'     column corresponding to one value of `lambda` (`NULL` if `k = 0`).
+#' * `lambda` the values of `lambda`, on the scale of the original `x` and `y`.
 #' * `korder` degree of the estimated piecewise polynomial curve.
 #' * `dof` the estimated degrees of freedom of the solution
 #' * `iters` the required number of iterations for each value of `lambda`.
-#' * `objective` the value of the objective function for each value of `lambda`.
+#' * `objective` the value of the objective function for each value of `lambda`,
+#'     on the scale of the original `x` and `y`.
 #' @export
 #'
 #' @seealso [tvdenoising::tvdenoising()]
@@ -130,15 +141,6 @@ trendfilter <- function(
   assert_numeric(lambda, finite = TRUE, lower = 0, null.ok = TRUE)
   assert_class(control, "trendfilter_control")
 
-  if (!is.null(lambda)) {
-    lambda_max <- max(lambda)
-    lambda_min <- min(lambda)
-  }
-  lambda_min <- lambda_min %||% -1.0
-  lambda_max <- lambda_max %||% -1.0
-  lambda <- sort(lambda, decreasing = TRUE) %||% double(nlambda)
-  nlambda <- length(lambda)
-
   if (is.unsorted(x)) {
     ord <- order(x)
     y <- y[ord]
@@ -147,7 +149,8 @@ trendfilter <- function(
   }
 
   wsc <- weights / sum(weights)
-  xsc <- (x - min(x)) / diff(range(x)) * n
+  xrng <- diff(range(x))
+  xsc <- (x - min(x)) / xrng * n
   ym <- mean(y)
   ys <- stats::sd(y)
   if (ys < sqrt(.Machine$double.eps)) {
@@ -155,30 +158,52 @@ trendfilter <- function(
   }
   y <- (y - ym) / ys
 
+  # The penalty is homogeneous: of degree 1 in theta and -k in x. Dividing the
+  # original objective by ys^2 gives the standardized one solved in C++, with
+  #   lambda = lambda_scale * (lambda for the standardized problem).
+  xs <- xrng / n
+  lambda_scale <- ys * xs^k
+
+  user_lambda <- NULL
+  if (!is.null(lambda)) {
+    user_lambda <- sort(lambda, decreasing = TRUE)
+    lambda_max <- max(lambda)
+    lambda_min <- min(lambda)
+  }
+  # -1 signals C++ to choose these
+  lambda_min <- if (is.null(lambda_min)) -1.0 else lambda_min / lambda_scale
+  lambda_max <- if (is.null(lambda_max)) -1.0 else lambda_max / lambda_scale
+  lambda <- if (is.null(user_lambda)) {
+    double(nlambda)
+  } else {
+    user_lambda / lambda_scale
+  }
+  nlambda <- length(lambda)
+
   linear_solver_int <- match(
     control$linear_solver,
     c("sparse_qr", "kalman_filter", "sparse_cholesky")
   )
   out <- admm_lambda_seq(
-    xsc,
-    y,
-    wsc,
-    k,
-    lambda,
-    nlambda,
-    lambda_max,
-    lambda_min,
-    lambda_min_ratio,
-    control$max_iter,
-    control$rho_scale,
-    control$tolerance,
-    if (k == 1L) 0L else linear_solver_int,
-    control$space_tolerance_ratio
+    x = xsc,
+    y = y,
+    weights = wsc,
+    k = k,
+    lambda = lambda,
+    nlambda = nlambda,
+    lambda_max = lambda_max,
+    lambda_min = lambda_min,
+    lambda_min_ratio = lambda_min_ratio,
+    max_iter = control$max_iter,
+    rho_scale = control$rho_scale,
+    tol = control$tolerance,
+    linear_solver = if (k == 1L) 0L else linear_solver_int,
+    space_tolerance_ratio = control$space_tolerance_ratio
   )
 
   alpha <- NULL
   if (!is.null(out$alpha)) {
-    alpha <- drop(out$alpha) * ys
+    alpha <- drop(out$alpha) * ys / xs^k
   }
 
   structure(
@@ -189,9 +214,10 @@ trendfilter <- function(
       k,
       theta = drop(out$theta) * ys + ym,
       alpha = alpha,
-      lambda = out$lambda,
+      # return supplied values exactly, without rounding from rescaling
+      lambda = user_lambda %||% (out$lambda * lambda_scale),
       iters = out$iters,
-      objective = out$tf_objective,
+      objective = out$tf_objective * ys^2,
       dof = out$dof,
       call = match.call()
     ),

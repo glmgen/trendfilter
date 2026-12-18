@@ -51,7 +51,8 @@ estimate, and \code{lambda_min_ratio}. Supplying a value of \code{lambda} overri
 this behaviour. It is likely better to supply a
 decreasing sequence of \code{lambda} values than a single (small) value. If
 supplied, the user-defined \code{lambda} sequence is automatically sorted in
-decreasing order.}
+decreasing order. All values of \code{lambda} are on the scale of the original
+\code{x} and \code{y}, see the Description.}
 
 \item{...}{additional parameters passed along to \code{\link[=trendfilter]{trendfilter()}}.}
 }
@@ -65,7 +66,7 @@ An object with S3 class \code{"cv_trendfilter"}. Among the list components:
 \item \code{lambda_min} lambda which achieved the optimal cross validation score
 \item \code{lambda_1se} lambda that gives the optimal cross validation score
 within one standard error.
-\item \code{lambda} the value of \code{lambda} used in the algorithm.
+\item \code{lambda} the values of \code{lambda}, on the scale of the original \code{x} and \code{y}.
 }
 }
 \description{

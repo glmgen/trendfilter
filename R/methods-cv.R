@@ -12,8 +12,8 @@ summary.cv_trendfilter <- function(object, ...) {
   ))
   n <- nrow(tab)
   if (n > 5) {
-    l1 <- which(abs(object$lambda - object$lambda_1se) < 1e-10)
-    l2 <- which(abs(object$lambda - object$lambda_min) < 1e-10)
+    l1 <- match(object$lambda_1se, object$lambda)
+    l2 <- match(object$lambda_min, object$lambda)
     idx <- c(1, l1, l2, n)
     tab <- tab[idx, ]
     rownames(tab) <- c("Max Lambda", "1se Lambda", "CV Minimizer", "Min Lambda")

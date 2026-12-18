@@ -33,6 +33,7 @@ predict.trendfilter <- function(object, newx = NULL, lambda = NULL, deriv = 0L, 
   interp <- apply(as.matrix(object$theta), 2, function(th) {
     dspline_interp(th, object$k, object$x, newx)
   })
+  dim(interp) <- c(length(newx), length(object$lambda)) # if length(newx) == 1
   # 2. interpolate the solutions to lambdas off the original values
   lam_list <- interpolate_lambda(object$lambda, lambda)
   fits <- interpolate_mat(interp, lam_list, lambda)
@@ -103,7 +104,7 @@ print.trendfilter <- function(x, digits = min(3, getOption("digits") - 3), ...) 
 #' @examples
 #' x <- 1:100 / 101 * 2 * pi
 #' y <- sin(x) + .2 * rnorm(100)
-#' out <- trendfilter(y, x, lambda = c(12, 1.2, .12))
+#' out <- trendfilter(y, x, lambda = c(.05, .005, .0005))
 #' plot(out)
 plot.trendfilter <- function(x, lambda = NULL, ...) {
   rlang::check_dots_empty()

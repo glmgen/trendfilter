@@ -21,7 +21,8 @@ estimate, and \code{lambda_min_ratio}. Supplying a value of \code{lambda} overri
 this behaviour. It is likely better to supply a
 decreasing sequence of \code{lambda} values than a single (small) value. If
 supplied, the user-defined \code{lambda} sequence is automatically sorted in
-decreasing order.}
+decreasing order. All values of \code{lambda} are on the scale of the original
+\code{x} and \code{y}, see the Description.}
 
 \item{deriv}{integer; the order of the derivative to be evaluated. Default is 0.}
 

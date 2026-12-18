@@ -31,6 +31,17 @@
 * `trendfilter()` now requires at least `k + 1` observations with positive
   weight (the minimum for a unique solution). Previously, all-zero weights
   silently returned `NaN`s after running ADMM to its iteration limit.
+* `lambda` in `trendfilter()`, `cv_trendfilter()`, and their `predict()`
+  methods is now on the scale of the original `x` and `y` rather than the
+  internally standardized versions. This applies to both supplied and returned
+  values (including `lambda_max` and `lambda_min`), and to the returned
+  `objective` and `alpha`. Values of `lambda` from previous versions should be
+  multiplied by `sd(y) * (diff(range(x)) / n)^k`.
+* A user-supplied `lambda` sequence is now used as is. Previously, it was
+  silently replaced by a log-spaced sequence with the same endpoints.
+* `summary()` for `cv_trendfilter()` finds the selected `lambda` values
+  correctly when they are very small.
+* `predict()` no longer errors when `newx` has length 1.
 
 # trendfilter 0.0.2
 
