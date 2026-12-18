@@ -32,7 +32,8 @@ library(ggplot2)
 x <- 1:100 / 101 * 2 * pi
 y <- sin(x) + .2 * rnorm(100)
 out <- trendfilter(y, x, nlambda = 15)
-plot(out)
+plot(out) +
+  geom_point(data = data.frame(x = x, y = y), aes(x, y), color = "black")
 ```
 
 <img src="man/figures/README-example2-1.png" alt="" width="80%" />
