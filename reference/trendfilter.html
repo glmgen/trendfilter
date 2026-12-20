@@ -3,17 +3,19 @@
 estimates the regression function \(\theta(x) = E[Y\ |\ X = x]\) by
 by minimizing the smoothness-penalized negative log-likelihood
 of the form:
-$$\hat{\theta} = \arg\min_{\theta} \frac{1}{n} \sum_{i=1}^n (y_i -
+$$\hat{\theta} = \arg\min_{\theta} \frac{1}{2} \sum_{i=1}^n w_i (y_i -
   \theta_i)^2 + \lambda\Vert \mathbb{D}_n^{(k+1)}\theta\Vert_1, $$
-where \(\lambda\) controls the balance between the fit to the data and the
+where the weights \(w_i\) are rescaled to sum to 1 (so \(w_i = 1/n\) by
+default), \(\lambda\) controls the balance between the fit to the data and the
 amount of smoothness, and \(\mathbb{D}_n^{(k+1)}\) is the \((k+1)\)-th order
 discrete derivative matrix (a function of \(x\))."><meta property="og:description" content="Given observations \(y\) at locations \(x\) the trendfilter
 estimates the regression function \(\theta(x) = E[Y\ |\ X = x]\) by
 by minimizing the smoothness-penalized negative log-likelihood
 of the form:
-$$\hat{\theta} = \arg\min_{\theta} \frac{1}{n} \sum_{i=1}^n (y_i -
+$$\hat{\theta} = \arg\min_{\theta} \frac{1}{2} \sum_{i=1}^n w_i (y_i -
   \theta_i)^2 + \lambda\Vert \mathbb{D}_n^{(k+1)}\theta\Vert_1, $$
-where \(\lambda\) controls the balance between the fit to the data and the
+where the weights \(w_i\) are rescaled to sum to 1 (so \(w_i = 1/n\) by
+default), \(\lambda\) controls the balance between the fit to the data and the
 amount of smoothness, and \(\mathbb{D}_n^{(k+1)}\) is the \((k+1)\)-th order
 discrete derivative matrix (a function of \(x\))."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -53,9 +55,10 @@ discrete derivative matrix (a function of \(x\))."></head><body>
 estimates the regression function \(\theta(x) = E[Y\ |\ X = x]\) by
 by minimizing the smoothness-penalized negative log-likelihood
 of the form:</p>
-<p>$$\hat{\theta} = \arg\min_{\theta} \frac{1}{n} \sum_{i=1}^n (y_i -
+<p>$$\hat{\theta} = \arg\min_{\theta} \frac{1}{2} \sum_{i=1}^n w_i (y_i -
   \theta_i)^2 + \lambda\Vert \mathbb{D}_n^{(k+1)}\theta\Vert_1, $$</p>
-<p>where \(\lambda\) controls the balance between the fit to the data and the
+<p>where the weights \(w_i\) are rescaled to sum to 1 (so \(w_i = 1/n\) by
+default), \(\lambda\) controls the balance between the fit to the data and the
 amount of smoothness, and \(\mathbb{D}_n^{(k+1)}\) is the \((k+1)\)-th order
 discrete derivative matrix (a function of \(x\)).</p>
     </div>
@@ -66,15 +69,12 @@ discrete derivative matrix (a function of \(x\)).</p>
 <span>  <span class="va">y</span>,</span>
 <span>  x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_along</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span>,</span>
 <span>  weights <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span>, <span class="va">n</span><span class="op">)</span>,</span>
-<span>  k <span class="op">=</span> <span class="fl">3L</span>,</span>
-<span>  family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gaussian"</span>, <span class="st">"logistic"</span>, <span class="st">"poisson"</span><span class="op">)</span>,</span>
-<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"admm"</span>, <span class="st">"pdip"</span>, <span class="st">"hybrid"</span><span class="op">)</span>,</span>
+<span>  k <span class="op">=</span> <span class="fl">2L</span>,</span>
 <span>  lambda <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  nlambda <span class="op">=</span> <span class="fl">50L</span>,</span>
 <span>  lambda_max <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  lambda_min <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  lambda_min_ratio <span class="op">=</span> <span class="fl">1e-05</span>,</span>
-<span>  standardize <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  control <span class="op">=</span> <span class="fu"><a href="trendfilter_control_list.html">trendfilter_control_list</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -106,22 +106,6 @@ estimated. For example, <code>k = 0</code> corresponds to a piecewise constant
 curve.</p></dd>
 
 
-<dt id="arg-family">family<a class="anchor" aria-label="anchor" href="#arg-family"></a></dt>
-<dd><p>Character or function. Specifies the loss function
-to use. Valid options are:</p><ul><li><p><code>"gaussian"</code> - least squares loss (the default),</p></li>
-<li><p><code>"binomial"</code> - logistic loss (classification),</p></li>
-<li><p><code>"poisson"</code>  - Poisson loss for count data</p></li>
-</ul><p>For any other type, a valid <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">stats::family()</a></code> object may be passed. Note
-that these will generally be much slower to estimate than the built-in
-options passed as strings. So for example, <code>family = "gaussian"</code> and
-<code>family = gaussian()</code> will produce the same results, but the first
-will be much faster.character.</p></dd>
-
-
-<dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
-<dd><p>Character. Specifies the estimation algorithm to use.</p></dd>
-
-
 <dt id="arg-lambda">lambda<a class="anchor" aria-label="anchor" href="#arg-lambda"></a></dt>
 <dd><p>Vector. A user supplied sequence of tuning parameters which
 determines the balance between data fidelity and smoothness of the
@@ -132,7 +116,8 @@ estimate, and <code>lambda_min_ratio</code>. Supplying a value of <code>lambda</
 this behaviour. It is likely better to supply a
 decreasing sequence of <code>lambda</code> values than a single (small) value. If
 supplied, the user-defined <code>lambda</code> sequence is automatically sorted in
-decreasing order.</p></dd>
+decreasing order. All values of <code>lambda</code> are on the scale of the original
+<code>x</code> and <code>y</code>, see the Description.</p></dd>
 
 
 <dt id="arg-nlambda">nlambda<a class="anchor" aria-label="anchor" href="#arg-nlambda"></a></dt>
@@ -155,12 +140,6 @@ loss). This argument has no effect if there is a user-defined <code>lambda</code
 sequence.</p></dd>
 
 
-<dt id="arg-standardize">standardize<a class="anchor" aria-label="anchor" href="#arg-standardize"></a></dt>
-<dd><p>If <code>TRUE</code> (the default), <code>y</code> will be centered and scaled
-by its mean and standard deviation (and the operation inverted for <code>theta</code>
-internally). This can significantly speed convergence of the algorithm.</p></dd>
-
-
 <dt id="arg-control">control<a class="anchor" aria-label="anchor" href="#arg-control"></a></dt>
 <dd><p>A list of control parameters for the estimation algorithm.
 See the constructor <code><a href="trendfilter_control_list.html">trendfilter_control_list()</a></code>.</p></dd>
@@ -173,11 +152,14 @@ See the constructor <code><a href="trendfilter_control_list.html">trendfilter_co
 <li><p><code>weights</code> the vector of observation weights</p></li>
 <li><p><code>theta</code> the estimated curve evaluated at <code>x</code>. This is a matrix with
 each column corresponding to one value of <code>lambda</code>.</p></li>
-<li><p><code>lambda</code> the values of <code>lambda</code> actually used in the algorithm.</p></li>
+<li><p><code>alpha</code> the estimated <code>k</code>th discrete derivatives of <code>theta</code>, with each
+column corresponding to one value of <code>lambda</code> (<code>NULL</code> if <code>k = 0</code>).</p></li>
+<li><p><code>lambda</code> the values of <code>lambda</code>, on the scale of the original <code>x</code> and <code>y</code>.</p></li>
 <li><p><code>korder</code> degree of the estimated piecewise polynomial curve.</p></li>
 <li><p><code>dof</code> the estimated degrees of freedom of the solution</p></li>
 <li><p><code>iters</code> the required number of iterations for each value of <code>lambda</code>.</p></li>
-<li><p><code>objective</code> the value of the objective function for each value of <code>lambda</code>.</p></li>
+<li><p><code>objective</code> the value of the objective function for each value of <code>lambda</code>,
+on the scale of the original <code>x</code> and <code>y</code>.</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

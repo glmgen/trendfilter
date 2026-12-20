@@ -25,7 +25,5 @@
 
 ## Optimization algorithm control constructors
 
-- [`admm_control_list()`](https://glmgen.github.io/trendfilter/reference/admm_control_list.md)
-  : ADMM control list
 - [`trendfilter_control_list()`](https://glmgen.github.io/trendfilter/reference/trendfilter_control_list.md)
   : Trendfilter control list

@@ -9,8 +9,7 @@ cv_trendfilter(
   y,
   x = seq_along(y),
   weights = rep(1, n),
-  k = 3L,
-  error_measure = c("deviance", "mse", "mae"),
+  k = 2L,
   nfolds = 5L,
   lambda = NULL,
   ...
@@ -41,11 +40,6 @@ cv_trendfilter(
   Integer. Degree of the piecewise polynomial curve to be estimated. For
   example, `k = 0` corresponds to a piecewise constant curve.
 
-- error_measure:
-
-  Metric used to calculate cross validation scores. May be `mse`, `mae`,
-  or `deviance`.
-
 - nfolds:
 
   Integer. The number of folds to use. For leave-vth-out cross
@@ -69,7 +63,8 @@ cv_trendfilter(
   overrides this behaviour. It is likely better to supply a decreasing
   sequence of `lambda` values than a single (small) value. If supplied,
   the user-defined `lambda` sequence is automatically sorted in
-  decreasing order.
+  decreasing order. All values of `lambda` are on the scale of the
+  original `x` and `y`, see the Description.
 
 - ...:
 
@@ -92,7 +87,8 @@ An object with S3 class `"cv_trendfilter"`. Among the list components:
 - `lambda_1se` lambda that gives the optimal cross validation score
   within one standard error.
 
-- `lambda` the value of `lambda` used in the algorithm.
+- `lambda` the values of `lambda`, on the scale of the original `x` and
+  `y`.
 
 ## Examples
 

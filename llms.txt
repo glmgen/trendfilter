@@ -24,7 +24,8 @@ library(ggplot2)
 x <- 1:100 / 101 * 2 * pi
 y <- sin(x) + .2 * rnorm(100)
 out <- trendfilter(y, x, nlambda = 15)
-plot(out)
+plot(out) +
+  geom_point(data = data.frame(x = x, y = y), aes(x, y), color = "black")
 ```
 
 ![](reference/figures/README-example2-1.png)
@@ -56,8 +57,6 @@ plot(out)
 
 ## Optimization algorithm control constructors
 
-- [`admm_control_list()`](https://glmgen.github.io/trendfilter/reference/admm_control_list.md)
-  : ADMM control list
 - [`trendfilter_control_list()`](https://glmgen.github.io/trendfilter/reference/trendfilter_control_list.md)
   : Trendfilter control list
 

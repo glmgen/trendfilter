@@ -37,6 +37,23 @@
   now requires at least `k + 1` observations with positive weight (the
   minimum for a unique solution). Previously, all-zero weights silently
   returned `NaN`s after running ADMM to its iteration limit.
+- `lambda` in
+  [`trendfilter()`](https://glmgen.github.io/trendfilter/reference/trendfilter.md),
+  [`cv_trendfilter()`](https://glmgen.github.io/trendfilter/reference/cv_trendfilter.md),
+  and their [`predict()`](https://rdrr.io/r/stats/predict.html) methods
+  is now on the scale of the original `x` and `y` rather than the
+  internally standardized versions. This applies to both supplied and
+  returned values (including `lambda_max` and `lambda_min`), and to the
+  returned `objective` and `alpha`. Values of `lambda` from previous
+  versions should be multiplied by `sd(y) * (diff(range(x)) / n)^k`.
+- A user-supplied `lambda` sequence is now used as is. Previously, it
+  was silently replaced by a log-spaced sequence with the same
+  endpoints.
+- [`summary()`](https://rdrr.io/r/base/summary.html) for
+  [`cv_trendfilter()`](https://glmgen.github.io/trendfilter/reference/cv_trendfilter.md)
+  finds the selected `lambda` values correctly when they are very small.
+- [`predict()`](https://rdrr.io/r/stats/predict.html) no longer errors
+  when `newx` has length 1.
 
 ## trendfilter 0.0.2
 

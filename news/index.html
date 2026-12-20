@@ -45,6 +45,13 @@
 <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> interpolates between <code>lambda</code> values on their raw scale instead of normalizing them first, which lost precision when the <code>lambda</code> sequence spans more than about 16 orders of magnitude.</li>
 <li>
 <code><a href="../reference/trendfilter.html">trendfilter()</a></code> now requires at least <code>k + 1</code> observations with positive weight (the minimum for a unique solution). Previously, all-zero weights silently returned <code>NaN</code>s after running ADMM to its iteration limit.</li>
+<li>
+<code>lambda</code> in <code><a href="../reference/trendfilter.html">trendfilter()</a></code>, <code><a href="../reference/cv_trendfilter.html">cv_trendfilter()</a></code>, and their <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> methods is now on the scale of the original <code>x</code> and <code>y</code> rather than the internally standardized versions. This applies to both supplied and returned values (including <code>lambda_max</code> and <code>lambda_min</code>), and to the returned <code>objective</code> and <code>alpha</code>. Values of <code>lambda</code> from previous versions should be multiplied by <code>sd(y) * (diff(range(x)) / n)^k</code>.</li>
+<li>A user-supplied <code>lambda</code> sequence is now used as is. Previously, it was silently replaced by a log-spaced sequence with the same endpoints.</li>
+<li>
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> for <code><a href="../reference/cv_trendfilter.html">cv_trendfilter()</a></code> finds the selected <code>lambda</code> values correctly when they are very small.</li>
+<li>
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> no longer errors when <code>newx</code> has length 1.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.2" id="trendfilter-002">trendfilter 0.0.2<a class="anchor" aria-label="anchor" href="#trendfilter-002"></a></h2>

@@ -4,11 +4,13 @@ Given observations \\y\\ at locations \\x\\ the trendfilter estimates
 the regression function \\\theta(x) = E\[Y\\ \|\\ X = x\]\\ by by
 minimizing the smoothness-penalized negative log-likelihood of the form:
 
-\$\$\hat{\theta} = \arg\min\_{\theta} \frac{1}{n} \sum\_{i=1}^n (y_i -
-\theta_i)^2 + \lambda\Vert \mathbb{D}\_n^{(k+1)}\theta\Vert_1, \$\$
+\$\$\hat{\theta} = \arg\min\_{\theta} \frac{1}{2} \sum\_{i=1}^n w_i
+(y_i - \theta_i)^2 + \lambda\Vert \mathbb{D}\_n^{(k+1)}\theta\Vert_1,
+\$\$
 
-where \\\lambda\\ controls the balance between the fit to the data and
-the amount of smoothness, and \\\mathbb{D}\_n^{(k+1)}\\ is the
+where the weights \\w_i\\ are rescaled to sum to 1 (so \\w_i = 1/n\\ by
+default), \\\lambda\\ controls the balance between the fit to the data
+and the amount of smoothness, and \\\mathbb{D}\_n^{(k+1)}\\ is the
 \\(k+1)\\-th order discrete derivative matrix (a function of \\x\\).
 
 ## Usage
@@ -18,15 +20,12 @@ trendfilter(
   y,
   x = seq_along(y),
   weights = rep(1, n),
-  k = 3L,
-  family = c("gaussian", "logistic", "poisson"),
-  method = c("admm", "pdip", "hybrid"),
+  k = 2L,
   lambda = NULL,
   nlambda = 50L,
   lambda_max = NULL,
   lambda_min = NULL,
   lambda_min_ratio = 1e-05,
-  standardize = TRUE,
   control = trendfilter_control_list()
 )
 ```
@@ -55,28 +54,6 @@ trendfilter(
   Integer. Degree of the piecewise polynomial curve to be estimated. For
   example, `k = 0` corresponds to a piecewise constant curve.
 
-- family:
-
-  Character or function. Specifies the loss function to use. Valid
-  options are:
-
-  - `"gaussian"` - least squares loss (the default),
-
-  - `"binomial"` - logistic loss (classification),
-
-  - `"poisson"` - Poisson loss for count data
-
-  For any other type, a valid
-  [`stats::family()`](https://rdrr.io/r/stats/family.html) object may be
-  passed. Note that these will generally be much slower to estimate than
-  the built-in options passed as strings. So for example,
-  `family = "gaussian"` and `family = gaussian()` will produce the same
-  results, but the first will be much faster.character.
-
-- method:
-
-  Character. Specifies the estimation algorithm to use.
-
 - lambda:
 
   Vector. A user supplied sequence of tuning parameters which determines
@@ -88,7 +65,8 @@ trendfilter(
   overrides this behaviour. It is likely better to supply a decreasing
   sequence of `lambda` values than a single (small) value. If supplied,
   the user-defined `lambda` sequence is automatically sorted in
-  decreasing order.
+  decreasing order. All values of `lambda` are on the scale of the
+  original `x` and `y`, see the Description.
 
 - nlambda:
 
@@ -109,13 +87,6 @@ trendfilter(
   lead to the solution `theta = y` (for the Gaussian loss). This
   argument has no effect if there is a user-defined `lambda` sequence.
 
-- standardize:
-
-  If `TRUE` (the default), `y` will be centered and scaled by its mean
-  and standard deviation (and the operation inverted for `theta`
-  internally). This can significantly speed convergence of the
-  algorithm.
-
 - control:
 
   A list of control parameters for the estimation algorithm. See the
@@ -135,7 +106,11 @@ An object with S3 class `trendfilter`. Among the list components:
 - `theta` the estimated curve evaluated at `x`. This is a matrix with
   each column corresponding to one value of `lambda`.
 
-- `lambda` the values of `lambda` actually used in the algorithm.
+- `alpha` the estimated `k`th discrete derivatives of `theta`, with each
+  column corresponding to one value of `lambda` (`NULL` if `k = 0`).
+
+- `lambda` the values of `lambda`, on the scale of the original `x` and
+  `y`.
 
 - `korder` degree of the estimated piecewise polynomial curve.
 
@@ -144,7 +119,7 @@ An object with S3 class `trendfilter`. Among the list components:
 - `iters` the required number of iterations for each value of `lambda`.
 
 - `objective` the value of the objective function for each value of
-  `lambda`.
+  `lambda`, on the scale of the original `x` and `y`.
 
 ## References
 

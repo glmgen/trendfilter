@@ -2,32 +2,45 @@
 
 These arguments are used to handle the internals of
 [`trendfilter()`](https://glmgen.github.io/trendfilter/reference/trendfilter.md)
+and the ADMM optimizer.
 
 ## Usage
 
 ``` r
 trendfilter_control_list(
-  obj_tol = 1e-06,
-  x_cond = 1e+11,
-  admm_control = admm_control_list(),
+  max_iter = 10000,
+  rho_scale = 1,
+  tolerance = 1e-04,
+  linear_solver = c("kalman_filter", "sparse_qr", "sparse_cholesky"),
+  space_tolerance_ratio = sqrt(.Machine$double.eps),
   ...
 )
 ```
 
 ## Arguments
 
-- obj_tol:
+- max_iter:
 
-  Double. The convergence tolerance for the objective function.
+  Integer. Maximum number of iterations per `lambda` value.
 
-- x_cond:
+- rho_scale:
 
-  Double. The conditioning of the `x` values
+  Double. The ratio of `lambda` divided by the augmented Lagrangian
+  penalty parameter \\\rho\\.
 
-- admm_control:
+- tolerance:
 
-  An object of class `admm_control` used to control as created by
-  [`admm_control_list()`](https://glmgen.github.io/trendfilter/reference/admm_control_list.md)
+  Double. The convergence tolerance for the ADMM algorithm.
+
+- linear_solver:
+
+  Integer. Solver for the linear system in ADMM when k \> 1:
+  `kalman_filter` for Kalman filter, `sparse_qr` for sparse QR
+  decomposition, or `sparse_cholesky` for Cholesky.
+
+- space_tolerance_ratio:
+
+  Double. A tolerance ratio of to detect if `x` is equally spaced.
 
 - ...:
 
@@ -35,7 +48,7 @@ trendfilter_control_list(
 
 ## Value
 
-An object of class `trendfilter_control`
+an object of class `trendfilter_control`
 
 ## Examples
 
@@ -44,42 +57,27 @@ trendfilter_control_list()
 #> 
 #> ── A `trendfilter()` configuration ──
 #> 
-#> obj_tol: 1e-06
-#> x_cond: 1e+11
-#> 
-#> ── with an ADMM configuration ──
-#> 
 #> max_iter: 10000
 #> rho_scale: 1
 #> tolerance: 1e-04
 #> linear_solver: kalman_filter
 #> space_tolerance_ratio: 1.49011611938477e-08
-trendfilter_control_list(obj_tol = 1e-12)
+trendfilter_control_list(max_iter = 10L)
 #> 
 #> ── A `trendfilter()` configuration ──
 #> 
-#> obj_tol: 1e-12
-#> x_cond: 1e+11
-#> 
-#> ── with an ADMM configuration ──
-#> 
-#> max_iter: 10000
+#> max_iter: 10
 #> rho_scale: 1
 #> tolerance: 1e-04
 #> linear_solver: kalman_filter
 #> space_tolerance_ratio: 1.49011611938477e-08
-trendfilter_control_list(admm_control = admm_control_list(tolerance = 1e-5))
+trendfilter_control_list(tolerance = 1e-8)
 #> 
 #> ── A `trendfilter()` configuration ──
 #> 
-#> obj_tol: 1e-06
-#> x_cond: 1e+11
-#> 
-#> ── with an ADMM configuration ──
-#> 
 #> max_iter: 10000
 #> rho_scale: 1
-#> tolerance: 1e-05
+#> tolerance: 1e-08
 #> linear_solver: kalman_filter
 #> space_tolerance_ratio: 1.49011611938477e-08
 ```

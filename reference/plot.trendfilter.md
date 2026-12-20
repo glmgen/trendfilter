@@ -34,6 +34,6 @@ plot(x, lambda = NULL, ...)
 ``` r
 x <- 1:100 / 101 * 2 * pi
 y <- sin(x) + .2 * rnorm(100)
-out <- trendfilter(y, x, lambda = c(12, 1.2, .12))
+out <- trendfilter(y, x, lambda = c(.05, .005, .0005))
 plot(out)
 ```
