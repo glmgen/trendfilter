@@ -1,8 +1,14 @@
-#' Predict with trendfilter at new (interior) design points
+#' Predict with trendfilter at new design points
+#'
+#' Within the range of the original `x`, the estimate is interpolated as a
+#' discrete spline. Beyond it, the boundary polynomial piece is continued, so
+#' predictions there obey any boundary constraints from [trendfilter()]: e.g.,
+#' with `boundary = "natural"` and `k = 3`, they are linear.
 #'
 #' @param object the result of [trendfilter()]
-#' @param newx numeric vector of new design points at which to evaluate the. The
-#'   default, `NULL` returns the estimates at the original `x` values.
+#' @param newx numeric vector of new design points at which to evaluate the
+#'   estimate. The default, `NULL` returns the estimates at the original `x`
+#'   values.
 #' @inheritParams trendfilter
 #' @param deriv integer; the order of the derivative to be evaluated. Default is 0.
 #' @param ... not used
@@ -22,7 +28,7 @@ predict.trendfilter <- function(object, newx = NULL, lambda = NULL, deriv = 0L, 
   rlang::check_dots_empty()
   newx <- newx %||% object$x
   lambda <- lambda %||% object$lambda
-  assert_numeric(newx, lower = min(object$x), upper = max(object$x))
+  assert_numeric(newx, finite = TRUE)
   assert_numeric(lambda, lower = min(object$lambda), upper = max(object$lambda))
 
   if (is.null(newx) && is.null(lambda) && deriv == 0L) {
@@ -34,6 +40,21 @@ predict.trendfilter <- function(object, newx = NULL, lambda = NULL, deriv = 0L, 
     dspline_interp(th, object$k, object$x, newx)
   })
   dim(interp) <- c(length(newx), length(object$lambda)) # if length(newx) == 1
+  # beyond the data, continue the boundary polynomials (obeying constraints)
+  bdry <- object$boundary %||% c(left = object$k, right = object$k)
+  theta <- as.matrix(object$theta)
+  lo <- newx < min(object$x)
+  hi <- newx > max(object$x)
+  if (any(lo)) {
+    interp[lo, ] <- extrapolate_boundary(
+      theta, object$x, object$k, newx[lo], bdry[["left"]], "left"
+    )
+  }
+  if (any(hi)) {
+    interp[hi, ] <- extrapolate_boundary(
+      theta, object$x, object$k, newx[hi], bdry[["right"]], "right"
+    )
+  }
   # 2. interpolate the solutions to lambdas off the original values
   lam_list <- interpolate_lambda(object$lambda, lambda)
   fits <- interpolate_mat(interp, lam_list, lambda)

@@ -61,6 +61,19 @@
 #'   A very small value will lead to the solution `theta = y` (for the Gaussian
 #'   loss). This argument has no effect if there is a user-defined `lambda`
 #'   sequence.
+#' @param boundary,boundary_left,boundary_right Boundary constraints. Near
+#'   each end of the data, the estimate is a single polynomial of degree `k`
+#'   through the first (or last) `k + 1` observations (there are no knots
+#'   there). Setting a value `m` with `0 <= m < k` constrains this piece to
+#'   have degree `m` (so `m = 0` makes it constant and `m = 1` linear), while
+#'   `m = k`, the default, imposes no constraint. Predictions beyond the range
+#'   of `x` (see [predict.trendfilter()]) continue this polynomial, so they obey
+#'   the same constraint. Alternatively, `"natural"` mimics natural splines:
+#'   a natural spline of odd degree `k = 2m - 1` is a polynomial of degree
+#'   `m - 1` beyond its boundary knots, so `"natural"` requires an odd `k` and
+#'   is the same as `(k - 1) / 2`: constant for `k = 1`, linear for `k = 3`.
+#'   `boundary` sets both ends, while `boundary_left` (smallest `x`) and
+#'   `boundary_right` (largest `x`) override it at one end.
 #' @param control A list of control parameters for the estimation algorithm.
 #'   See the constructor [trendfilter_control_list()].
 #'
@@ -73,7 +86,10 @@
 #' * `alpha` the estimated `k`th discrete derivatives of `theta`, with each
 #'     column corresponding to one value of `lambda` (`NULL` if `k = 0`).
 #' * `lambda` the values of `lambda`, on the scale of the original `x` and `y`.
-#' * `korder` degree of the estimated piecewise polynomial curve.
+#' * `k` degree of the estimated piecewise polynomial curve.
+#' * `boundary` the degrees of the boundary polynomial pieces, a named integer
+#'     vector with elements `left` and `right` (each equal to `k` when
+#'     unconstrained).
 #' * `dof` the estimated degrees of freedom of the solution
 #' * `iters` the required number of iterations for each value of `lambda`.
 #' * `objective` the value of the objective function for each value of `lambda`,
@@ -98,6 +114,12 @@
 #' out <- trendfilter(y, x)
 #'
 #' plot(out)
+#'
+#' # linear beyond the range of the data
+#' nat <- trendfilter(y, x, k = 3L, boundary = "natural")
+#' # constant on the left only
+#' left <- trendfilter(y, x, k = 3L, boundary_left = 0L)
+#' predict(nat, newx = c(-1, 0, 7, 8), lambda = nat$lambda[25])
 trendfilter <- function(
   y,
   x = seq_along(y),
@@ -108,6 +130,9 @@ trendfilter <- function(
   lambda_max = NULL,
   lambda_min = NULL,
   lambda_min_ratio = 1e-5,
+  boundary = k,
+  boundary_left = boundary,
+  boundary_right = boundary,
   control = trendfilter_control_list()
 ) {
   n <- length(y)
@@ -140,6 +165,11 @@ trendfilter <- function(
   assert_numeric(lambda_min_ratio, lower = 0, upper = 1, len = 1L)
   assert_numeric(lambda, finite = TRUE, lower = 0, null.ok = TRUE)
   assert_class(control, "trendfilter_control")
+  k <- as.integer(k)
+  bdry <- c(
+    left = resolve_boundary(boundary_left, k),
+    right = resolve_boundary(boundary_right, k)
+  )
 
   if (is.unsorted(x)) {
     ord <- order(x)
@@ -198,8 +228,18 @@ trendfilter <- function(
     rho_scale = control$rho_scale,
     tol = control$tolerance,
     linear_solver = if (k == 1L) 0L else linear_solver_int,
-    space_tolerance_ratio = control$space_tolerance_ratio
+    space_tolerance_ratio = control$space_tolerance_ratio,
+    left_degree = bdry[["left"]],
+    right_degree = bdry[["right"]]
   )
+
+  dof <- out$dof
+  n_constraints <- sum(k - bdry)
+  if (n_constraints > 0L && !is.null(dof)) {
+    # each constraint removes a degree of freedom, but the fit can always be a
+    # polynomial of the lower boundary degree
+    dof <- pmax(min(bdry) + 1L, dof - n_constraints)
+  }
 
   alpha <- NULL
   if (!is.null(out$alpha)) {
@@ -212,13 +252,14 @@ trendfilter <- function(
       x,
       weights,
       k,
+      boundary = bdry,
       theta = drop(out$theta) * ys + ym,
       alpha = alpha,
       # return supplied values exactly, without rounding from rescaling
       lambda = user_lambda %||% (out$lambda * lambda_scale),
       iters = out$iters,
       objective = out$tf_objective * ys^2,
-      dof = out$dof,
+      dof = dof,
       call = match.call()
     ),
     class = "trendfilter"

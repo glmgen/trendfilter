@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <cmath>
+#include <vector>
 #include <stdexcept>
 #include <tuple>
 #include <Eigen/Dense>
@@ -66,13 +68,85 @@ VectorXd init_u(const VectorXd& residual, const NumericVector& xd, int k,
   return qr.solve((residual.array()*weights).matrix());
 }
 
+// Boundary constraints C theta = 0 are imposed exactly in the theta update.
+// The update minimizes a quadratic with Hessian A = W + rho D^T D, so with
+// theta_u the unconstrained minimizer, the constrained one is
+//   theta = theta_u - M C theta_u,  M = A^{-1} C^T (C A^{-1} C^T)^+.
+// C has only a few (at most 2k) rows, so M is cheap to form once per lambda.
+// A is badly conditioned for large rho, so rather than factor it, take a QR
+// decomposition B P = Q R of B = [W^{1/2}; rho^{1/2} D], so A = P R^T R P^T.
+// With G = R^{-T} P^T C^T, C A^{-1} C^T = G^T G and M = P R^{-1} (G^+)^T.
+// Whatever the accuracy, C theta = 0 holds to rounding error, since C M is a
+// projection onto the range of C.
+MatrixXd constraint_projector(const SparseMatrix<double>& cmat,
+                              const ArrayXd& weights, double rho,
+                              const SparseMatrix<double>& dk_mat) {
+  int n = dk_mat.cols();
+  int m = dk_mat.rows();
+  double sr = std::sqrt(
+    std::max(rho, std::sqrt(Eigen::NumTraits<double>::epsilon())));
+  std::vector<Eigen::Triplet<double>> trip;
+  trip.reserve(n + dk_mat.nonZeros());
+  for (int i = 0; i < n; i++) {
+    if (weights(i) > 0) trip.emplace_back(i, i, std::sqrt(weights(i)));
+  }
+  for (int j = 0; j < dk_mat.outerSize(); j++) {
+    for (SparseMatrix<double>::InnerIterator it(dk_mat, j); it; ++it) {
+      trip.emplace_back(n + it.row(), it.col(), sr * it.value());
+    }
+  }
+  SparseMatrix<double> B(n + m, n);
+  B.setFromTriplets(trip.begin(), trip.end());
+  B.makeCompressed();
+  SparseQR<SparseMatrix<double>, Ord> qr;
+  qr.compute(B);
+  SparseMatrix<double> R = qr.matrixR().topLeftCorner(n, n);
+  MatrixXd PtCt = qr.colsPermutation().transpose() * MatrixXd(cmat.transpose());
+  MatrixXd G = R.transpose().triangularView<Eigen::Lower>().solve(PtCt);
+  Eigen::CompleteOrthogonalDecomposition<MatrixXd> cod(G);
+  MatrixXd Gpt = cod.pseudoInverse().transpose();
+  return qr.colsPermutation() * MatrixXd(R.triangularView<Eigen::Upper>().solve(Gpt));
+}
+
+// Rows of C: the boundary polynomial piece, through the first (last) k + 1
+// points, has degree `left_degree` (`right_degree`). That is, the first
+// (last) k - m discrete derivatives of order m + 1 vanish. Rows are scaled to
+// unit norm. Returns a 0-row matrix when there are no constraints.
+SparseMatrix<double> boundary_constraint_mat(const NumericVector& x, int k,
+                                             int left_degree,
+                                             int right_degree) {
+  int n = x.size();
+  int nl = (left_degree >= 0 && left_degree < k) ? k - left_degree : 0;
+  int nr = (right_degree >= 0 && right_degree < k) ? k - right_degree : 0;
+  SparseMatrix<double> cmat(nl + nr, n);
+  std::vector<Eigen::Triplet<double>> trip;
+  auto add_rows = [&](int m, int nrow, bool left, int offset) {
+    SparseMatrix<double> D = get_dk_mat(m + 1, x, false);
+    SparseMatrix<double, Eigen::RowMajor> Dr(D);
+    int first = left ? 0 : Dr.rows() - nrow;
+    for (int i = 0; i < nrow; i++) {
+      double nrm = Dr.row(first + i).norm();
+      for (SparseMatrix<double, Eigen::RowMajor>::InnerIterator it(Dr, first + i);
+           it; ++it) {
+        trip.emplace_back(offset + i, it.col(), it.value() / nrm);
+      }
+    }
+  };
+  if (nl > 0) add_rows(left_degree, nl, true, 0);
+  if (nr > 0) add_rows(right_degree, nr, false, nl);
+  cmat.setFromTriplets(trip.begin(), trip.end());
+  return cmat;
+}
+
 void admm_single_lambda(int n, const Eigen::VectorXd& y, const NumericVector& xd,
   const Eigen::ArrayXd& weights, int k, Eigen::Ref<Eigen::VectorXd> theta,
   Eigen::Ref<Eigen::VectorXd> alpha, Eigen::Ref<Eigen::VectorXd> u, int& iter,
-  double& obj_val, const Eigen::SparseMatrix<double>& dk_mat_sq,
+  double& obj_val, const Eigen::SparseMatrix<double>& dk_mat,
+  const Eigen::SparseMatrix<double>& dk_mat_sq,
   const Eigen::MatrixXd& denseD, const Eigen::VectorXd& s_seq, double lam,
   int max_iter, double rho_scale, double tol = 1e-5, int linear_solver = 2,
-  bool equal_space = false) {
+  bool equal_space = false,
+  const SparseMatrix<double>& cmat = SparseMatrix<double>(0, 0)) {
   // Initialize internals
   VectorXd tmp(n-k);
   VectorXd Dth_tmp(alpha.size());
@@ -89,6 +163,9 @@ void admm_single_lambda(int n, const Eigen::VectorXd& y, const NumericVector& xd
     linear_system.construct(y, weights, k, rho, dk_mat_sq, denseD, s_seq, linear_solver);
     linear_system.compute(linear_solver);
   }
+  bool constrained = cmat.rows() > 0;
+  MatrixXd cproj;
+  if (constrained) cproj = constraint_projector(cmat, weights, rho, dk_mat);
 
   // Perform ADMM updates
   int computation_info;
@@ -105,6 +182,7 @@ void admm_single_lambda(int n, const Eigen::VectorXd& y, const NumericVector& xd
     } else {
       theta = y;
     }
+    if (constrained) theta -= cproj * (cmat * theta);
     // if (computation_info > 1) {
     //  std::cerr << "Eigen Sparse QR solve returned nonzero exit status.\n";
     // }
@@ -141,15 +219,33 @@ Rcpp::List admm_lambda_seq(
     double rho_scale = 1.0,
     double tol = 1e-5,
     int linear_solver = 2,
-    double space_tolerance_ratio = -1.0) {
+    double space_tolerance_ratio = -1.0,
+    int left_degree = -1,
+    int right_degree = -1) {
 
   int n = x.size();
+  // boundary constraints (none if the degree is negative or >= k)
+  SparseMatrix<double> cmat = boundary_constraint_mat(
+    x, k, left_degree, right_degree);
+  bool constrained = cmat.rows() > 0;
+  // without constraints, the maximally smooth fit is a degree k polynomial,
+  // otherwise it has the lower of the two boundary degrees
+  int poly_degree = k;
+  if (left_degree >= 0 && left_degree < poly_degree) poly_degree = left_degree;
+  if (right_degree >= 0 && right_degree < poly_degree) poly_degree = right_degree;
 
+  VectorXd dual_rhs;
+  double cons_lambda_max = -1.0;
+  if (constrained) {
+    cons_lambda_max = get_lambda_max_constrained(
+      x, y, weights, k, cmat, poly_degree, dual_rhs);
+  }
 
   // A supplied `lambda` is used as is, otherwise it is all zeros on entry.
   if (!(lambda.maxCoeff() > 0)) {
     if (lambda_max < -tol) {
-      lambda_max = get_lambda_max(x, y, weights, k);
+      lambda_max = constrained ?
+        cons_lambda_max : get_lambda_max(x, y, weights, k);
     }
     get_lambda_seq(lambda, lambda_max, lambda_min, lambda_min_ratio, nlambda);
   }
@@ -205,23 +301,49 @@ Rcpp::List admm_lambda_seq(
   // Initialize ADMM variables
   // Project onto Legendre polynomials to initialize for largest lambda.
 
+  VectorXd poly_fit;
+  VectorXd u_unit; // with constraints, the scaled dual of poly_fit times lambda
+  if (constrained) {
+    poly_fit = project_polynomials(x, y, weights, poly_degree);
+    SparseQR<SparseMatrix<double>, Ord> qr;
+    qr.compute(dk_mat.transpose());
+    u_unit = qr.solve(-dual_rhs / rho_scale);
+  }
+
   if (lambda_max > 0) {
-    theta.col(0) = project_polynomials(x, y, weights, k);
+    if (constrained) {
+      theta.col(0) = poly_fit;
+      u = u_unit / lambda[0];
+    } else {
+      theta.col(0) = project_polynomials(x, y, weights, k);
+      u = init_u((theta.col(0) - y) / (lambda_max*rho_scale), x, k, weights);
+    }
     alpha.col(0) = Dkv(theta.col(0), k, x);
-    u = init_u((theta.col(0) - y) / (lambda_max*rho_scale), x, k, weights);
   }
 
   for (int i = 0; i < nlambda; i++) {
     Rcpp::checkUserInterrupt();
-    admm_single_lambda(n, y, x, weights, k,
-      theta.col(i), alpha.col(i), u,
-      iters[i], objective_val[i],
-      dk_mat_sq, denseD, s_seq, lambda[i], max_iter, rho_scale,
-      tol, linear_solver, equal_space);
+    if (constrained && lambda[i] >= cons_lambda_max) {
+      // The dual certifies that the polynomial fit is optimal here. ADMM
+      // converges slowly for such large lambda, so use it directly.
+      theta.col(i) = poly_fit;
+      alpha.col(i) = Dkv(poly_fit, k, x);
+      u = u_unit / lambda[i];
+      iters[i] = 0;
+      objective_val[i] = tf_objective(y, poly_fit, x, weights, lambda[i], k);
+    } else {
+      admm_single_lambda(n, y, x, weights, k,
+        theta.col(i), alpha.col(i), u,
+        iters[i], objective_val[i],
+        dk_mat, dk_mat_sq, denseD, s_seq, lambda[i], max_iter, rho_scale,
+        tol, linear_solver, equal_space, cmat);
+    }
     dof[i] = calc_degrees_of_freedom(alpha.col(i), k);
     if (i + 1 < nlambda) {
       theta.col(i + 1) = theta.col(i);
       alpha.col(i + 1) = alpha.col(i);
+      // u is the dual scaled by 1 / rho = 1 / (lambda * rho_scale)
+      if (lambda[i + 1] > 0) u *= lambda[i] / lambda[i + 1];
     }
   }
   Rcpp::List out = Rcpp::List::create(

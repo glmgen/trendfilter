@@ -192,6 +192,79 @@ double get_lambda_max(
   return u_infty.lpNorm<Eigen::Infinity>();
 }
 
+// With boundary constraints C theta = 0, the maximally smooth fit is the
+// weighted projection p onto polynomials of degree `poly_degree`, and
+// stationarity reads D^T u + C^T nu = W (y - p) = wr for the penalty matrix
+// D. p is optimal at lambda if and only if some solution has
+// ||u||_inf <= lambda. The right side must be orthogonal to degree k
+// polynomials P (the null space of D), so nu = nu0 + N z with N spanning the
+// null space of P^T C^T. When both ends are constrained, N is not empty
+// (combinations of the constraints restrict D theta), so u = u0 + U z is not
+// unique, and lambda_max = min_z ||u0 + U z||_inf. This small (z has at most
+// k elements) minimax problem is solved with Lawson's iteratively reweighted
+// least squares; any z gives a valid upper bound, so keep the best.
+// Returns lambda_max and sets `dual_rhs` = wr - C^T nu (used to initialize
+// ADMM).
+double get_lambda_max_constrained(
+    const NumericVector& x,
+    const Eigen::VectorXd& y,
+    const Eigen::ArrayXd& weights,
+    int k,
+    const Eigen::SparseMatrix<double>& cmat,
+    int poly_degree,
+    Eigen::VectorXd& dual_rhs) {
+  int n = x.size();
+  VectorXd resid = y - project_polynomials(x, y, weights, poly_degree);
+  VectorXd wr = (resid.array() * weights).matrix();
+  VectorXd x_vec(Rcpp::as<Eigen::VectorXd>(x));
+  MatrixXd P = polynomial_basis(x_vec, k, x_vec.minCoeff(), x_vec.maxCoeff(),
+                                n - 1);
+  MatrixXd PC = P.transpose() * cmat.transpose();
+  Eigen::CompleteOrthogonalDecomposition<MatrixXd> cod;
+  // PC is exactly rank deficient; the default threshold misses that
+  cod.setThreshold(1e-10);
+  cod.compute(PC);
+  VectorXd nu = cod.solve(P.transpose() * wr);
+  dual_rhs = wr - cmat.transpose() * nu;
+
+  SparseMatrix<double> ck1_mat = get_dk_mat(k + 1, x, true);
+  SparseQR<SparseMatrix<double>, Ord> qr;
+  qr.compute(ck1_mat.transpose());
+  VectorXd u0 = qr.solve(dual_rhs);
+  double best = u0.lpNorm<Eigen::Infinity>();
+
+  int d = PC.cols() - cod.rank();
+  if (d <= 0 || !(best > 0)) return best;
+  // null space of PC from its complete orthogonal decomposition:
+  // PC Z^T = [T 0], so the last d columns of Z^T span it.
+  MatrixXd Zt = cod.matrixZ().transpose();
+  MatrixXd N = cod.colsPermutation() * Zt.rightCols(d);
+  MatrixXd CN = cmat.transpose() * N;
+  MatrixXd U(u0.size(), d);
+  for (int j = 0; j < d; j++) U.col(j) = -qr.solve(CN.col(j));
+
+  VectorXd z_best = VectorXd::Zero(d);
+  ArrayXd lw = ArrayXd::Constant(u0.size(), 1.0 / u0.size());
+  for (int it = 0; it < 500; it++) {
+    MatrixXd UtW = U.transpose() * lw.matrix().asDiagonal();
+    VectorXd z = (UtW * U).ldlt().solve(-UtW * u0);
+    ArrayXd r = (u0 + U * z).array().abs();
+    double cur = r.maxCoeff();
+    if (cur < best) {
+      bool small_gain = best - cur < 1e-8 * best;
+      best = cur;
+      z_best = z;
+      if (small_gain) break;
+    }
+    lw = lw * r;
+    double tot = lw.sum();
+    if (!(tot > 0)) break;
+    lw /= tot;
+  }
+  dual_rhs -= CN * z_best;
+  return best;
+}
+
 // [[Rcpp::export]]
 int calc_degrees_of_freedom(Eigen::VectorXd const &v, int k, double tol) {
   int dof = k + 1;

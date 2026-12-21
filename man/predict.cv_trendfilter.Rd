@@ -9,8 +9,9 @@
 \arguments{
 \item{object}{result of \code{\link[=cv_trendfilter]{cv_trendfilter()}} of class \code{cv_trendfilter}}
 
-\item{newx}{numeric vector of new design points at which to evaluate the. The
-default, \code{NULL} returns the estimates at the original \code{x} values.}
+\item{newx}{numeric vector of new design points at which to evaluate the
+estimate. The default, \code{NULL} returns the estimates at the original \code{x}
+values.}
 
 \item{which_lambda}{select which solutions to show. If provided a
 vector of \code{lambda} values, the corresponding \eqn{\theta} estimates will be

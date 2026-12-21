@@ -2,15 +2,16 @@
 % Please edit documentation in R/methods-trendfilter.R
 \name{predict.trendfilter}
 \alias{predict.trendfilter}
-\title{Predict with trendfilter at new (interior) design points}
+\title{Predict with trendfilter at new design points}
 \usage{
 \method{predict}{trendfilter}(object, newx = NULL, lambda = NULL, deriv = 0L, ...)
 }
 \arguments{
 \item{object}{the result of \code{\link[=trendfilter]{trendfilter()}}}
 
-\item{newx}{numeric vector of new design points at which to evaluate the. The
-default, \code{NULL} returns the estimates at the original \code{x} values.}
+\item{newx}{numeric vector of new design points at which to evaluate the
+estimate. The default, \code{NULL} returns the estimates at the original \code{x}
+values.}
 
 \item{lambda}{Vector. A user supplied sequence of tuning parameters which
 determines the balance between data fidelity and smoothness of the
@@ -33,7 +34,10 @@ a vector or matrix with rows corresponding to \code{newx} and columns
 corresponding to \code{lambda}
 }
 \description{
-Predict with trendfilter at new (interior) design points
+Within the range of the original \code{x}, the estimate is interpolated as a
+discrete spline. Beyond it, the boundary polynomial piece is continued, so
+predictions there obey any boundary constraints from \code{\link[=trendfilter]{trendfilter()}}: e.g.,
+with \code{boundary = "natural"} and \code{k = 3}, they are linear.
 }
 \examples{
 x <- 1:100 / 101 * 2 * pi

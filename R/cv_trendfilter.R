@@ -36,6 +36,9 @@ cv_trendfilter <- function(
   k = 2L,
   nfolds = 5L,
   lambda = NULL,
+  boundary = k,
+  boundary_left = boundary,
+  boundary_right = boundary,
   ...
 ) {
   n <- length(y)
@@ -49,7 +52,13 @@ cv_trendfilter <- function(
   assert_numeric(lambda, finite = TRUE, lower = 0, null.ok = TRUE)
 
   ## Run program one time to create lambda
-  full_fit <- trendfilter(y, x, weights, k, lambda = lambda, ...)
+  full_fit <- trendfilter(
+    y, x, weights, k,
+    lambda = lambda,
+    boundary_left = boundary_left,
+    boundary_right = boundary_right,
+    ...
+  )
   lambda <- full_fit$lambda
   middle_fold <- rep_len(1:nfolds, n - 2)
   foldid <- c(0, middle_fold, 0)
@@ -75,6 +84,8 @@ cv_trendfilter <- function(
       weights = weights[train_idx],
       k = k,
       lambda = lambda,
+      boundary_left = boundary_left,
+      boundary_right = boundary_right,
       ...
     )
 

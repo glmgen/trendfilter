@@ -30,6 +30,13 @@ Eigen::VectorXd tridiag_backsolve(
 // Lambda sequence
 double get_lambda_max(const NumericVector& x, const Eigen::VectorXd& y,
                       const Eigen::ArrayXd& sqrt_weights, int k);
+double get_lambda_max_constrained(const NumericVector& x,
+                                  const Eigen::VectorXd& y,
+                                  const Eigen::ArrayXd& weights, int k,
+                                  const Eigen::SparseMatrix<double>& cmat,
+                                  int poly_degree, Eigen::VectorXd& dual_rhs);
+Eigen::MatrixXd polynomial_basis(const Eigen::VectorXd& x, int k, double a,
+                                 double b, int max_dim);
 void get_lambda_seq(Eigen::VectorXd& lambda, double lambda_max,
                     double lambda_min, double lambda_min_ratio, int n_lambda);
 Eigen::VectorXd get_lambda_seq_r(Eigen::VectorXd lambda, double lambda_max,

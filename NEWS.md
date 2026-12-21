@@ -1,6 +1,17 @@
 # trendfilter (development version)
 
 * Initial CRAN submission.
+* Add boundary constraints to `trendfilter()` and `cv_trendfilter()`:
+  `boundary`, `boundary_left`, and `boundary_right` constrain the polynomial
+  piece at each end of the data to degree `m` (`0 <= m <= k`, with `m = k`
+  unconstrained), or `"natural"` (`m = (k - 1) / 2` for odd `k`, as for
+  natural splines). The constraints are imposed exactly, and `lambda_max` is
+  the exact smallest value giving the (constrained) polynomial fit.
+* `predict.trendfilter()` now extrapolates beyond the range of `x` by
+  continuing the boundary polynomials, so predictions obey any boundary
+  constraints.
+* ADMM now rescales its (scaled) dual variable when moving along the `lambda`
+  path, a better warm start.
 * add option to ues `sparse_cholesky` as a solver.
 * Add pkgdown site
 * Fix the default `lambda` sequence when some `weights` are zero: it

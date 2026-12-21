@@ -11,6 +11,9 @@ cv_trendfilter(
   k = 2L,
   nfolds = 5L,
   lambda = NULL,
+  boundary = k,
+  boundary_left = boundary,
+  boundary_right = boundary,
   ...
 )
 }
@@ -53,6 +56,20 @@ decreasing sequence of \code{lambda} values than a single (small) value. If
 supplied, the user-defined \code{lambda} sequence is automatically sorted in
 decreasing order. All values of \code{lambda} are on the scale of the original
 \code{x} and \code{y}, see the Description.}
+
+\item{boundary, boundary_left, boundary_right}{Boundary constraints. Near
+each end of the data, the estimate is a single polynomial of degree \code{k}
+through the first (or last) \code{k + 1} observations (there are no knots
+there). Setting a value \code{m} with \verb{0 <= m < k} constrains this piece to
+have degree \code{m} (so \code{m = 0} makes it constant and \code{m = 1} linear), while
+\code{m = k}, the default, imposes no constraint. Predictions beyond the range
+of \code{x} (see \code{\link[=predict.trendfilter]{predict.trendfilter()}}) continue this polynomial, so they obey
+the same constraint. Alternatively, \code{"natural"} mimics natural splines:
+a natural spline of odd degree \verb{k = 2m - 1} is a polynomial of degree
+\code{m - 1} beyond its boundary knots, so \code{"natural"} requires an odd \code{k} and
+is the same as \code{(k - 1) / 2}: constant for \code{k = 1}, linear for \code{k = 3}.
+\code{boundary} sets both ends, while \code{boundary_left} (smallest \code{x}) and
+\code{boundary_right} (largest \code{x}) override it at one end.}
 
 \item{...}{additional parameters passed along to \code{\link[=trendfilter]{trendfilter()}}.}
 }

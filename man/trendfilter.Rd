@@ -14,6 +14,9 @@ trendfilter(
   lambda_max = NULL,
   lambda_min = NULL,
   lambda_min_ratio = 1e-05,
+  boundary = k,
+  boundary_left = boundary,
+  boundary_right = boundary,
   control = trendfilter_control_list()
 )
 }
@@ -57,6 +60,20 @@ A very small value will lead to the solution \code{theta = y} (for the Gaussian
 loss). This argument has no effect if there is a user-defined \code{lambda}
 sequence.}
 
+\item{boundary, boundary_left, boundary_right}{Boundary constraints. Near
+each end of the data, the estimate is a single polynomial of degree \code{k}
+through the first (or last) \code{k + 1} observations (there are no knots
+there). Setting a value \code{m} with \verb{0 <= m < k} constrains this piece to
+have degree \code{m} (so \code{m = 0} makes it constant and \code{m = 1} linear), while
+\code{m = k}, the default, imposes no constraint. Predictions beyond the range
+of \code{x} (see \code{\link[=predict.trendfilter]{predict.trendfilter()}}) continue this polynomial, so they obey
+the same constraint. Alternatively, \code{"natural"} mimics natural splines:
+a natural spline of odd degree \verb{k = 2m - 1} is a polynomial of degree
+\code{m - 1} beyond its boundary knots, so \code{"natural"} requires an odd \code{k} and
+is the same as \code{(k - 1) / 2}: constant for \code{k = 1}, linear for \code{k = 3}.
+\code{boundary} sets both ends, while \code{boundary_left} (smallest \code{x}) and
+\code{boundary_right} (largest \code{x}) override it at one end.}
+
 \item{control}{A list of control parameters for the estimation algorithm.
 See the constructor \code{\link[=trendfilter_control_list]{trendfilter_control_list()}}.}
 }
@@ -71,7 +88,10 @@ each column corresponding to one value of \code{lambda}.
 \item \code{alpha} the estimated \code{k}th discrete derivatives of \code{theta}, with each
 column corresponding to one value of \code{lambda} (\code{NULL} if \code{k = 0}).
 \item \code{lambda} the values of \code{lambda}, on the scale of the original \code{x} and \code{y}.
-\item \code{korder} degree of the estimated piecewise polynomial curve.
+\item \code{k} degree of the estimated piecewise polynomial curve.
+\item \code{boundary} the degrees of the boundary polynomial pieces, a named integer
+vector with elements \code{left} and \code{right} (each equal to \code{k} when
+unconstrained).
 \item \code{dof} the estimated degrees of freedom of the solution
 \item \code{iters} the required number of iterations for each value of \code{lambda}.
 \item \code{objective} the value of the objective function for each value of \code{lambda},
@@ -98,6 +118,12 @@ y <- sin(x) + .2 * rnorm(100)
 out <- trendfilter(y, x)
 
 plot(out)
+
+# linear beyond the range of the data
+nat <- trendfilter(y, x, k = 3L, boundary = "natural")
+# constant on the left only
+left <- trendfilter(y, x, k = 3L, boundary_left = 0L)
+predict(nat, newx = c(-1, 0, 7, 8), lambda = nat$lambda[25])
 }
 \references{
 Tibshirani (2014). "Adaptive piecewise polynomial estimation via trend
