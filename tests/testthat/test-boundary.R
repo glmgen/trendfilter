@@ -131,3 +131,30 @@ test_that("cv_trendfilter passes boundary constraints along", {
   cv <- cv_trendfilter(y, x, k = 2L, boundary_right = 0L, nlambda = 8L)
   expect_identical(cv$full_fit$boundary, c(left = 2L, right = 0L))
 })
+
+test_that("constrained fits use sparse Cholesky in place of the Kalman filter", {
+  fk <- trendfilter(y, x, w, k = 3L, boundary = "natural", nlambda = 6L)
+  fc <- trendfilter(
+    y, x, w, k = 3L, boundary = "natural", nlambda = 6L,
+    control = trendfilter_control_list(linear_solver = "sparse_cholesky")
+  )
+  expect_identical(fk$theta, fc$theta)
+  # unconstrained fits still use the Kalman filter
+  fk <- trendfilter(y, x, w, k = 3L, nlambda = 6L)
+  fc <- trendfilter(
+    y, x, w, k = 3L, nlambda = 6L,
+    control = trendfilter_control_list(linear_solver = "sparse_cholesky")
+  )
+  expect_false(identical(fk$theta, fc$theta))
+})
+
+test_that("constraining both ends needs non-overlapping boundary pieces", {
+  expect_error(trendfilter(y[1:7], x[1:7], k = 3L, boundary = 1L), "at least")
+  f <- trendfilter(y[1:8], x[1:8], k = 3L, boundary = 1L, nlambda = 4L)
+  expect_lt(boundary_violation(f, "left"), 1e-8)
+  expect_lt(boundary_violation(f, "right"), 1e-8)
+  # one side only is fine with fewer
+  expect_no_error(
+    trendfilter(y[1:6], x[1:6], k = 3L, boundary_left = 1L, nlambda = 4L)
+  )
+})

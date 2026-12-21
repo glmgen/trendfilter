@@ -68,44 +68,54 @@ VectorXd init_u(const VectorXd& residual, const NumericVector& xd, int k,
   return qr.solve((residual.array()*weights).matrix());
 }
 
-// Boundary constraints C theta = 0 are imposed exactly in the theta update.
-// The update minimizes a quadratic with Hessian A = W + rho D^T D, so with
-// theta_u the unconstrained minimizer, the constrained one is
-//   theta = theta_u - M C theta_u,  M = A^{-1} C^T (C A^{-1} C^T)^+.
-// C has only a few (at most 2k) rows, so M is cheap to form once per lambda.
-// A is badly conditioned for large rho, so rather than factor it, take a QR
-// decomposition B P = Q R of B = [W^{1/2}; rho^{1/2} D], so A = P R^T R P^T.
-// With G = R^{-T} P^T C^T, C A^{-1} C^T = G^T G and M = P R^{-1} (G^+)^T.
-// Whatever the accuracy, C theta = 0 holds to rounding error, since C M is a
-// projection onto the range of C.
-MatrixXd constraint_projector(const SparseMatrix<double>& cmat,
-                              const ArrayXd& weights, double rho,
-                              const SparseMatrix<double>& dk_mat) {
-  int n = dk_mat.cols();
-  int m = dk_mat.rows();
-  double sr = std::sqrt(
-    std::max(rho, std::sqrt(Eigen::NumTraits<double>::epsilon())));
+// Boundary constraints are imposed in the theta update by eliminating
+// variables: theta = T eta. Near the left end, the first k + 1 values lie on
+// a polynomial of degree m = left_degree, so the values at positions
+// m + 1, ..., k are the Lagrange extrapolation of those at 0, ..., m, which
+// stay free (likewise at the right end). Every other row of T is a column of
+// the identity. T' A T keeps (nearly) the band structure of A, and the
+// constraints hold exactly for every iterate. Returns a 0-column matrix when
+// there are no constraints.
+SparseMatrix<double> boundary_elimination_mat(const NumericVector& x, int k,
+                                              int left_degree,
+                                              int right_degree) {
+  int n = x.size();
+  bool cl = left_degree >= 0 && left_degree < k;
+  bool cr = right_degree >= 0 && right_degree < k;
+  if (!cl && !cr) return SparseMatrix<double>(n, 0);
+  // eliminated[i] = true if theta_i is a function of the free values
+  std::vector<bool> eliminated(n, false);
+  if (cl) for (int j = left_degree + 1; j <= k; j++) eliminated[j] = true;
+  if (cr) for (int j = n - 1 - k; j < n - 1 - right_degree; j++) eliminated[j] = true;
+  std::vector<int> col(n, -1);
+  int p = 0;
+  for (int i = 0; i < n; i++) if (!eliminated[i]) col[i] = p++;
   std::vector<Eigen::Triplet<double>> trip;
-  trip.reserve(n + dk_mat.nonZeros());
-  for (int i = 0; i < n; i++) {
-    if (weights(i) > 0) trip.emplace_back(i, i, std::sqrt(weights(i)));
-  }
-  for (int j = 0; j < dk_mat.outerSize(); j++) {
-    for (SparseMatrix<double>::InnerIterator it(dk_mat, j); it; ++it) {
-      trip.emplace_back(n + it.row(), it.col(), sr * it.value());
+  for (int i = 0; i < n; i++) if (!eliminated[i]) trip.emplace_back(i, col[i], 1.0);
+  // theta_j = sum_i l_i(x_j) theta_i over the free nodes `nodes`
+  auto add_lagrange = [&](int j, const std::vector<int>& nodes) {
+    for (int i : nodes) {
+      double li = 1.0;
+      for (int l : nodes) {
+        if (l != i) li *= (x[j] - x[l]) / (x[i] - x[l]);
+      }
+      trip.emplace_back(j, col[i], li);
     }
+  };
+  if (cl) {
+    std::vector<int> nodes;
+    for (int i = 0; i <= left_degree; i++) nodes.push_back(i);
+    for (int j = left_degree + 1; j <= k; j++) add_lagrange(j, nodes);
   }
-  SparseMatrix<double> B(n + m, n);
-  B.setFromTriplets(trip.begin(), trip.end());
-  B.makeCompressed();
-  SparseQR<SparseMatrix<double>, Ord> qr;
-  qr.compute(B);
-  SparseMatrix<double> R = qr.matrixR().topLeftCorner(n, n);
-  MatrixXd PtCt = qr.colsPermutation().transpose() * MatrixXd(cmat.transpose());
-  MatrixXd G = R.transpose().triangularView<Eigen::Lower>().solve(PtCt);
-  Eigen::CompleteOrthogonalDecomposition<MatrixXd> cod(G);
-  MatrixXd Gpt = cod.pseudoInverse().transpose();
-  return qr.colsPermutation() * MatrixXd(R.triangularView<Eigen::Upper>().solve(Gpt));
+  if (cr) {
+    std::vector<int> nodes;
+    for (int i = n - 1 - right_degree; i < n; i++) nodes.push_back(i);
+    for (int j = n - 1 - k; j < n - 1 - right_degree; j++) add_lagrange(j, nodes);
+  }
+  SparseMatrix<double> Tm(n, p);
+  Tm.setFromTriplets(trip.begin(), trip.end());
+  Tm.makeCompressed();
+  return Tm;
 }
 
 // Rows of C: the boundary polynomial piece, through the first (last) k + 1
@@ -141,8 +151,7 @@ SparseMatrix<double> boundary_constraint_mat(const NumericVector& x, int k,
 void admm_single_lambda(int n, const Eigen::VectorXd& y, const NumericVector& xd,
   const Eigen::ArrayXd& weights, int k, Eigen::Ref<Eigen::VectorXd> theta,
   Eigen::Ref<Eigen::VectorXd> alpha, Eigen::Ref<Eigen::VectorXd> u, int& iter,
-  double& obj_val, const Eigen::SparseMatrix<double>& dk_mat,
-  const Eigen::SparseMatrix<double>& dk_mat_sq,
+  double& obj_val, const Eigen::SparseMatrix<double>& dk_mat_sq,
   const Eigen::MatrixXd& denseD, const Eigen::VectorXd& s_seq, double lam,
   int max_iter, double rho_scale, double tol = 1e-5, int linear_solver = 2,
   bool equal_space = false,
@@ -154,18 +163,21 @@ void admm_single_lambda(int n, const Eigen::VectorXd& y, const NumericVector& xd
 
   double rr, ss;
   double rho = lam * rho_scale;
-  if (rho > Eigen::NumTraits<double>::epsilon()) {
+  // With constraints, the theta update cannot simply return y, so keep the
+  // linear system (barely) regularized as lambda -> 0.
+  bool constrained = cmat.rows() > 0;
+  double rho_ls = constrained ?
+    std::max(rho, std::sqrt(Eigen::NumTraits<double>::epsilon())) : rho;
+  bool use_ls = constrained || rho > Eigen::NumTraits<double>::epsilon();
+  if (use_ls) {
     // LinearSystem linear_system;
     // Technically, can form one SparseQR object, analyze the pattern once,
     // and then re-use it.
     // So call analyzePattern once, and then factorize repeatedly.
     // https://eigen.tuxfamily.org/dox/classEigen_1_1SparseQR.html#aba8ae81fd3d4ce9139eccb6b7a0256b2
-    linear_system.construct(y, weights, k, rho, dk_mat_sq, denseD, s_seq, linear_solver);
+    linear_system.construct(y, weights, k, rho_ls, dk_mat_sq, denseD, s_seq, linear_solver);
     linear_system.compute(linear_solver);
   }
-  bool constrained = cmat.rows() > 0;
-  MatrixXd cproj;
-  if (constrained) cproj = constraint_projector(cmat, weights, rho, dk_mat);
 
   // Perform ADMM updates
   int computation_info;
@@ -176,13 +188,12 @@ void admm_single_lambda(int n, const Eigen::VectorXd& y, const NumericVector& xd
     if (iter % 1000 == 0) Rcpp::checkUserInterrupt(); // check if killed
 
     // theta update
-    if (rho > Eigen::NumTraits<double>::epsilon()) {
+    if (use_ls) {
       std::tie(theta, computation_info) = linear_system.solve(y, weights,
-          alpha + u, k, xd, rho, denseD, s_seq, linear_solver, equal_space);
+          alpha + u, k, xd, rho_ls, denseD, s_seq, linear_solver, equal_space);
     } else {
       theta = y;
     }
-    if (constrained) theta -= cproj * (cmat * theta);
     // if (computation_info > 1) {
     //  std::cerr << "Eigen Sparse QR solve returned nonzero exit status.\n";
     // }
@@ -228,6 +239,12 @@ Rcpp::List admm_lambda_seq(
   SparseMatrix<double> cmat = boundary_constraint_mat(
     x, k, left_degree, right_degree);
   bool constrained = cmat.rows() > 0;
+  if (constrained && linear_solver == 2) {
+    Rcpp::stop("Boundary constraints are not supported by the Kalman filter solver.");
+  }
+  // the theta update works in the free coordinates eta, theta = T eta
+  linear_system.set_elimination(
+    boundary_elimination_mat(x, k, left_degree, right_degree));
   // without constraints, the maximally smooth fit is a degree k polynomial,
   // otherwise it has the lower of the two boundary degrees
   int poly_degree = k;
@@ -335,7 +352,7 @@ Rcpp::List admm_lambda_seq(
       admm_single_lambda(n, y, x, weights, k,
         theta.col(i), alpha.col(i), u,
         iters[i], objective_val[i],
-        dk_mat, dk_mat_sq, denseD, s_seq, lambda[i], max_iter, rho_scale,
+        dk_mat_sq, denseD, s_seq, lambda[i], max_iter, rho_scale,
         tol, linear_solver, equal_space, cmat);
     }
     dof[i] = calc_degrees_of_freedom(alpha.col(i), k);

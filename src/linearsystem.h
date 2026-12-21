@@ -20,6 +20,7 @@ class LinearSystem {
     void construct(const Eigen::VectorXd&, const Eigen::ArrayXd&, int, double, 
         const Eigen::SparseMatrix<double>&, const Eigen::MatrixXd&, const Eigen::VectorXd&, int);
     void compute(int);
+    void set_elimination(const Eigen::SparseMatrix<double>&);
     std::tuple<Eigen::VectorXd,int> solve(const Eigen::VectorXd&, const Eigen::ArrayXd&, 
         const Eigen::VectorXd&, int, Rcpp::NumericVector, double, const Eigen::MatrixXd&, 
         const Eigen::VectorXd&, int, bool);
@@ -38,6 +39,9 @@ class LinearSystem {
     double vt_b, Ft_b, Finf_b;
     Eigen::VectorXd RQR, a1, vt, Ft, Finf, Kt_b, Kinf_b, r,  r1, rtmp, sol;
     Eigen::MatrixXd T, at, P1, Pt, P1inf, Pinf, Kt, Kinf, L0, L1, Ptemp;
+    // variable elimination for boundary constraints, theta = Tm eta
+    Eigen::SparseMatrix<double> Tm;
+    bool elim = false;
     // cholesky
     Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> cholesky;
 };

@@ -5,8 +5,10 @@
   `boundary`, `boundary_left`, and `boundary_right` constrain the polynomial
   piece at each end of the data to degree `m` (`0 <= m <= k`, with `m = k`
   unconstrained), or `"natural"` (`m = (k - 1) / 2` for odd `k`, as for
-  natural splines). The constraints are imposed exactly, and `lambda_max` is
-  the exact smallest value giving the (constrained) polynomial fit.
+  natural splines). The constraints are imposed exactly by eliminating
+  variables in the ADMM linear system, and `lambda_max` is the exact smallest
+  value giving the (constrained) polynomial fit. The Kalman filter solver does
+  not support constraints, so constrained fits use `sparse_cholesky` instead.
 * `predict.trendfilter()` now extrapolates beyond the range of `x` by
   continuing the boundary polynomials, so predictions obey any boundary
   constraints.

@@ -9,7 +9,9 @@
 #' @param tolerance Double. The convergence tolerance for the ADMM algorithm.
 #' @param linear_solver Integer. Solver for the linear system in ADMM when
 #'   k > 1: `kalman_filter` for Kalman filter, `sparse_qr` for sparse QR
-#'   decomposition, or `sparse_cholesky` for Cholesky.
+#'   decomposition, or `sparse_cholesky` for Cholesky. With boundary
+#'   constraints (see [trendfilter()]), `kalman_filter` is replaced by
+#'   `sparse_cholesky`.
 #' @param space_tolerance_ratio Double. A tolerance ratio of to detect if
 #'   `x` is equally spaced.
 #' @param ... not used

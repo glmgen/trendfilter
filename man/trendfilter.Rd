@@ -72,7 +72,12 @@ a natural spline of odd degree \verb{k = 2m - 1} is a polynomial of degree
 \code{m - 1} beyond its boundary knots, so \code{"natural"} requires an odd \code{k} and
 is the same as \code{(k - 1) / 2}: constant for \code{k = 1}, linear for \code{k = 3}.
 \code{boundary} sets both ends, while \code{boundary_left} (smallest \code{x}) and
-\code{boundary_right} (largest \code{x}) override it at one end.}
+\code{boundary_right} (largest \code{x}) override it at one end. Constraints are
+imposed exactly, by eliminating variables. The Kalman filter solver does
+not support them, so constrained fits use \code{"sparse_cholesky"} instead
+(or the tridiagonal solver for \code{k = 1}); \code{"sparse_qr"} is used if
+requested in \code{control}. Constraining both ends requires
+\code{n >= 2 * (k + 1)}.}
 
 \item{control}{A list of control parameters for the estimation algorithm.
 See the constructor \code{\link[=trendfilter_control_list]{trendfilter_control_list()}}.}

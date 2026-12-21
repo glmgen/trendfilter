@@ -73,7 +73,12 @@
 #'   `m - 1` beyond its boundary knots, so `"natural"` requires an odd `k` and
 #'   is the same as `(k - 1) / 2`: constant for `k = 1`, linear for `k = 3`.
 #'   `boundary` sets both ends, while `boundary_left` (smallest `x`) and
-#'   `boundary_right` (largest `x`) override it at one end.
+#'   `boundary_right` (largest `x`) override it at one end. Constraints are
+#'   imposed exactly, by eliminating variables. The Kalman filter solver does
+#'   not support them, so constrained fits use `"sparse_cholesky"` instead
+#'   (or the tridiagonal solver for `k = 1`); `"sparse_qr"` is used if
+#'   requested in `control`. Constraining both ends requires
+#'   `n >= 2 * (k + 1)`.
 #' @param control A list of control parameters for the estimation algorithm.
 #'   See the constructor [trendfilter_control_list()].
 #'
@@ -170,6 +175,13 @@ trendfilter <- function(
     left = resolve_boundary(boundary_left, k),
     right = resolve_boundary(boundary_right, k)
   )
+  constrained <- any(bdry < k)
+  if (all(bdry < k) && n < 2L * (k + 1L)) {
+    cli_abort(c(
+      "Constraining both boundaries requires at least {.val {2 * (k + 1)}} observations.",
+      i = "The boundary pieces each span {.val {k + 1}} observations and may not overlap."
+    ))
+  }
 
   if (is.unsorted(x)) {
     ord <- order(x)
@@ -210,8 +222,13 @@ trendfilter <- function(
   }
   nlambda <- length(lambda)
 
+  linear_solver <- control$linear_solver
+  # The Kalman filter does not support boundary constraints
+  if (constrained && linear_solver == "kalman_filter") {
+    linear_solver <- "sparse_cholesky"
+  }
   linear_solver_int <- match(
-    control$linear_solver,
+    linear_solver,
     c("sparse_qr", "kalman_filter", "sparse_cholesky")
   )
   out <- admm_lambda_seq(

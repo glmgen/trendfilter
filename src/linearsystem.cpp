@@ -23,6 +23,14 @@ using Eigen::VectorXd;
 using Eigen::MatrixXd;
 using Eigen::Map;
 
+// An n x p matrix T with p > 0 makes the solvers (other than the Kalman
+// filter) work with theta = T eta: they solve T' A T eta = T' v. Pass a
+// matrix with no columns to turn this off.
+void LinearSystem::set_elimination(const Eigen::SparseMatrix<double>& T) {
+  Tm = T;
+  elim = T.cols() > 0;
+}
+
 void LinearSystem::construct(const Eigen::VectorXd& y, const Eigen::ArrayXd& weights, 
     int k, double rho, const Eigen::SparseMatrix<double>& dk_mat_sq, 
     const Eigen::MatrixXd& Dseq, const Eigen::VectorXd& s_seq, int solver) {
@@ -34,6 +42,10 @@ void LinearSystem::construct(const Eigen::VectorXd& y, const Eigen::ArrayXd& wei
       // Form Gram matrix and set up linear system for theta update
       A = rho * dk_mat_sq;
       A.diagonal().array() += weights;
+      if (elim) {
+        A = SparseMatrix<double>(Tm.transpose() * A * Tm);
+        wy = Tm.transpose() * wy;
+      }
       A.makeCompressed();
       break;
     }
@@ -77,14 +89,20 @@ std::tuple<VectorXd,int> LinearSystem::solve(const Eigen::VectorXd& y,
   int info = 0;
   switch(solver) {
     case 0: {
-      VectorXd v = wy + rho * Dktv(adj_mean, k, x); 
+      VectorXd v = Dktv(adj_mean, k, x);
+      if (elim) v = Tm.transpose() * v;
+      v = wy + rho * v;
       sol = tridiag_backsolve(a, b, cp, v);
+      if (elim) sol = Tm * sol;
       break;
     }
     case 1: {
-      VectorXd v = wy + rho * Dktv(adj_mean, k, x);
+      VectorXd v = Dktv(adj_mean, k, x);
+      if (elim) v = Tm.transpose() * v;
+      v = wy + rho * v;
       sol = qr.solve(v);
       info = int(qr.info());
+      if (elim) sol = Tm * sol;
       break;
     }
     case 2: {
@@ -92,9 +110,12 @@ std::tuple<VectorXd,int> LinearSystem::solve(const Eigen::VectorXd& y,
       break;
     }
     case 3: {
-      VectorXd v = wy + rho * Dktv(adj_mean, k, x);
+      VectorXd v = Dktv(adj_mean, k, x);
+      if (elim) v = Tm.transpose() * v;
+      v = wy + rho * v;
       sol = cholesky.solve(v);
       info = int(cholesky.info());
+      if (elim) sol = Tm * sol;
       break;
     }
   }

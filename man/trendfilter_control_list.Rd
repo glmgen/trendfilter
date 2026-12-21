@@ -23,7 +23,9 @@ Lagrangian penalty parameter \eqn{\rho}.}
 
 \item{linear_solver}{Integer. Solver for the linear system in ADMM when
 k > 1: \code{kalman_filter} for Kalman filter, \code{sparse_qr} for sparse QR
-decomposition, or \code{sparse_cholesky} for Cholesky.}
+decomposition, or \code{sparse_cholesky} for Cholesky. With boundary
+constraints (see \code{\link[=trendfilter]{trendfilter()}}), \code{kalman_filter} is replaced by
+\code{sparse_cholesky}.}
 
 \item{space_tolerance_ratio}{Double. A tolerance ratio of to detect if
 \code{x} is equally spaced.}
